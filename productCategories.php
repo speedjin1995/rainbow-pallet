@@ -523,7 +523,7 @@ $(function () {
 
     $('#addProductCategory').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#categoryName').val("");
         $('#addModal').find('#postToSql').val("");
         $('#addModal').find('#transactionStatus').val(null).trigger('change');

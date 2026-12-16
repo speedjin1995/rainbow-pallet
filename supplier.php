@@ -639,7 +639,7 @@ $(function () {
 
     $('#addSupplier').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#supplierCode').val("");
         $('#addModal').find('#companyName').val("");
         $('#addModal').find('#companyRegNo').val("");

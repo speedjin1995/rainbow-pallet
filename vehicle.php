@@ -488,7 +488,7 @@ $(function () {
 
     $('#addVehicle').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#vehicleNo').val("");
         $('#addModal').find('#vehicleWeight').val("");
         // Customer/supplier will be loaded by company change event
@@ -496,8 +496,8 @@ $(function () {
         $('#addModal .is-invalid').removeClass('is-invalid');
 
         // Load customers/suppliers for initial company
-        loadCustomersByCompany(sessionCompanyId);
-        loadSuppliersByCompany(sessionCompanyId);
+        loadCustomersByCompany($('#addModal').find('#company').val());
+        loadSuppliersByCompany($('#addModal').find('#company').val());
 
         $('#addModal').modal('show');
         

@@ -819,7 +819,7 @@
 
             $('#addProduct').on('click', function(){
                 $('#addModal').find('#id').val("");
-                $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+                $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
                 $('#addModal').find('#productCode').val("");
                 $('#addModal').find('#productName').val("");
                 $('#addModal').find('#description').val("");
@@ -830,8 +830,8 @@
                 uomNoCount = 1;
 
                 // Load categories/units for initial company
-                loadCategoriesByCompany(sessionCompanyId);
-                loadUomsByCompany(sessionCompanyId);
+                loadCategoriesByCompany($('#addModal').find('#company').val());
+                loadUomsByCompany($('#addModal').find('#company').val());
 
                 // Remove Validation Error Message
                 $('#addModal .is-invalid').removeClass('is-invalid');
