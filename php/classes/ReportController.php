@@ -109,6 +109,39 @@ class ReportController extends BaseController {
         $this->success($data);
     }
 
+    public function handleFilterApiLog() {
+        if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
+            $this->failed('Unauthorized');
+        }
+
+        try {
+            echo json_encode($this->service->filterApiLog($_POST));
+        } catch (mysqli_sql_exception $e) {
+            error_log('Api log filter: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+    }
+
+    public function handleGetApiLogDetails() {
+        if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
+            $this->failed('Unauthorized');
+        }
+
+        $logId = intval($this->getRequiredPost('id'));
+
+        try {
+            $data = $this->service->getApiLogDetails($logId);
+        } catch (mysqli_sql_exception $e) {
+            error_log('Api log details: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+
+        if ($data === null) {
+            $this->failed('Record not found');
+        }
+        $this->success($data);
+    }
+
     public function handleExportPdf() {
         try {
             $this->success($this->service->exportPdf($_POST));
