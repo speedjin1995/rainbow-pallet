@@ -291,10 +291,16 @@ class CustomerService extends BaseService {
                 $this->db->rollback();
                 error_log('Customer pull from SQL: ' . $e->getMessage());
                 $result = ['status' => 'failed', 'message' => 'Failed to save customers'];
+                $err = $result['message'];
             }
         }
 
-        $responseToLog = json_encode($result);
+        // Log SQL's own response; status goes first because the API Log screen reads SUCCESS/FAILED from the start of the text
+        if (is_array($responseData)) {
+            $responseToLog = json_encode(['status' => $result['status']] + $responseData, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response;
+        }
         $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
         $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
         $stmtU->execute();
