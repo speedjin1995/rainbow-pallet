@@ -24,7 +24,7 @@ class CompanyController extends BaseController {
      * Document number formats of a company (one row per transaction status)
      */
     public function getDocumentNumbers() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['document_number'])) {
             $this->failed('Unauthorized');
         }
 
@@ -47,7 +47,7 @@ class CompanyController extends BaseController {
      * Save a company's document number formats
      */
     public function saveDocumentNumbers() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['document_number'])) {
             $this->failed('Unauthorized');
         }
 
@@ -70,7 +70,7 @@ class CompanyController extends BaseController {
      * Weighing page table columns of a company (every available column with its visibility, in display order)
      */
     public function getTableColumns() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['table_columns'])) {
             $this->failed('Unauthorized');
         }
 
@@ -93,7 +93,7 @@ class CompanyController extends BaseController {
      * Save the visible Weighing page table columns of a company, in display order
      */
     public function saveTableColumns() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['table_columns'])) {
             $this->failed('Unauthorized');
         }
 
@@ -116,7 +116,7 @@ class CompanyController extends BaseController {
      * SQL accounting username of a company (the password is never returned)
      */
     public function getSqlSetup() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['sql_configuration'])) {
             $this->failed('Unauthorized');
         }
 
@@ -137,7 +137,7 @@ class CompanyController extends BaseController {
      * Save a company's SQL accounting database, username and password (blank password keeps the saved one)
      */
     public function saveSqlSetup() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['sql_configuration'])) {
             $this->failed('Unauthorized');
         }
 

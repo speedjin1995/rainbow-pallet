@@ -17,7 +17,7 @@ class SqlSetupService extends BaseService {
     const TAG_LENGTH = 16;
 
     /**
-     * API URL, database, username of the company and whether a password is saved; null when the company is not accessible
+     * API URL, database, username of the company and whether a password is saved; null when the company id is invalid
      */
     public function get($companyId) {
         if (!$this->canAccessCompany($companyId)) {
@@ -140,17 +140,9 @@ class SqlSetupService extends BaseService {
         return is_array($setup) ? $setup : [];
     }
 
-    // Same rule as TableColumnService: without view_all_companies on Companies, only the user's own companies can be set up
+    // The Companies page lists every company, so any of them can be set up; CompanyController checks the permission
     private function canAccessCompany($companyId) {
-        $companyId = intval($companyId);
-        if ($companyId <= 0) {
-            return false;
-        }
-        if (hasModulePermission('Master Data', 'Companies', ['view_all_companies'])) {
-            return true;
-        }
-        $allowed = array_map('intval', array_merge((array) ($_SESSION['company_ids'] ?? []), [$_SESSION['company_id'] ?? 0]));
-        return in_array($companyId, $allowed, true);
+        return intval($companyId) > 0;
     }
 
     // Runs a write statement

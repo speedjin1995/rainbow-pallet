@@ -502,7 +502,7 @@
                                                                     <th><?=$languageArray['mobile_no_code'][$language]?></th>
                                                                     <th><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></th>
                                                                     <th><?=$languageArray['status_code'][$language]?></th>
-                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Companies', ['edit']), hasModulePermission('Master Data', 'Companies', ['cancelled'])])?></th>
+                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Companies', ['edit']), hasModulePermission('Master Data', 'Companies', ['document_number']), hasModulePermission('Master Data', 'Companies', ['table_columns']), hasModulePermission('Master Data', 'Companies', ['sql_configuration']), hasModulePermission('Master Data', 'Companies', ['cancelled'])])?></th>
                                                                 </tr>
                                                             </thead>
                                                         </table>
@@ -621,7 +621,7 @@ $(function () {
                 data: 'id',
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Companies'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && ['edit', 'document_number', 'table_columns', 'sql_configuration', 'cancelled'].some(p => permissions['Master Data']['Companies'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -635,17 +635,29 @@ $(function () {
                                         <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
                                             <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language]?>
                                         </a>
-                                    </li>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('document_number'))) {
+                            buttons += `
                                     <li>
                                         <a class="dropdown-item" id="documentNumber${data}" onclick="manageDocumentNumbers(${data})">
                                             <i class="ri-file-list-3-fill align-bottom me-2 text-muted"></i> <?=$languageArray['document_number_code'][$language]?>
                                         </a>
-                                    </li>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('table_columns'))) {
+                            buttons += `
                                     <li>
                                         <a class="dropdown-item" id="tableColumn${data}" onclick="manageTableColumns(${data})">
                                             <i class="ri-layout-column-fill align-bottom me-2 text-muted"></i> <?=$languageArray['table_columns_code'][$language]?>
                                         </a>
-                                    </li>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('sql_configuration'))) {
+                            buttons += `
                                     <li>
                                         <a class="dropdown-item" id="sqlSetup${data}" onclick="manageSqlSetup(${data})">
                                             <i class="ri-database-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['sql_configuration_code'][$language]?>

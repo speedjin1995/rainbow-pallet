@@ -24,7 +24,7 @@ class DocumentNumberService extends BaseService {
 
     /**
      * One row per transaction status for the company and document type, with its format (blank when not set up)
-     * and the next number of the current period. Null when the user can't access the company.
+     * and the next number of the current period. Null when the company id is invalid.
      */
     public function getByCompany($companyId, $documentType) {
         if (!$this->canAccessCompany($companyId)) {
@@ -225,17 +225,9 @@ class DocumentNumberService extends BaseService {
         return $parsed ?: new DateTime();
     }
 
-    // Without view_all_companies on Companies, only the user's own companies can be set up
+    // The Companies page lists every company, so any of them can be set up; CompanyController checks the permission
     private function canAccessCompany($companyId) {
-        $companyId = intval($companyId);
-        if ($companyId <= 0) {
-            return false;
-        }
-        if (hasModulePermission('Master Data', 'Companies', ['view_all_companies'])) {
-            return true;
-        }
-        $allowed = array_map('intval', array_merge((array) ($_SESSION['company_ids'] ?? []), [$_SESSION['company_id'] ?? 0]));
-        return in_array($companyId, $allowed, true);
+        return intval($companyId) > 0;
     }
 
     private function fetchAll($sql, $types = '', $values = []) {
