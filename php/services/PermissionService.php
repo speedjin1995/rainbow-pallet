@@ -384,6 +384,7 @@ class PermissionService extends BaseService {
             ['name' => 'pull_from_sql', 'modules' => [
                 ['Customer', 'Master Data'],
                 ['Supplier', 'Master Data'],
+                ['Items', 'Master Data'],
             ]],
             ['name' => 'document_number', 'modules' => [
                 ['Companies', 'Master Data'],

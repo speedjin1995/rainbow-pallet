@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
+require_once __DIR__ . '/SqlSetupService.php';
 
 class ItemService extends BaseService {
     
@@ -814,6 +815,224 @@ class ItemService extends BaseService {
         }
         $stmt->close();
         return $list;
+    }
+
+    /**
+     * Pull items of the company from SQL Account (GET {url}/items) and add or update them by item code.
+     * Logged to Api_Log as PullItem.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    public function pullFromSql($companyId) {
+        $companyId = (int) $companyId;
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Item SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        set_time_limit(400);
+        $url = $login['url'] . '/items';
+        $services = 'PullItem';
+
+        // A GET has no body - record which company was pulled
+        $company = searchCompanyById($companyId, $this->db);
+        $requests = json_encode(['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], JSON_UNESCAPED_UNICODE);
+
+        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'GET', ?, ?, NOW())");
+        $stmtL->bind_param('sss', $services, $url, $requests);
+        $stmtL->execute();
+        $logId = $stmtL->insert_id;
+        $stmtL->close();
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPGET, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+        // SQL login goes in headers, so it never lands in Api_Log
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'X-SQL-Username: ' . $login['username'],
+            'X-SQL-Password: ' . $login['password'],
+            'X-SQL-Database: ' . $login['database'],
+        ]);
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err      = curl_error($ch);
+        curl_close($ch);
+
+        $responseData = json_decode((string) $response, true);
+
+        // The API call can outlive the DB connection - reconnect before writing
+        $this->ensureConnection();
+
+        if ($httpCode !== 200 || ($responseData['status'] ?? '') !== 'success' || empty($responseData['data'])) {
+            $result = [
+                'status'  => 'failed',
+                'message' => $responseData['message'] ?? ($err !== '' ? 'Failed to connect to SQL' : 'No items received from SQL'),
+            ];
+        } else {
+            try {
+                $this->db->begin_transaction();
+                $counts = $this->upsertSqlItems($responseData['data'], $companyId);
+                $this->db->commit();
+                $result = [
+                    'status'  => 'success',
+                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated']) . ' items (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated)',
+                ];
+            } catch (Exception $e) {
+                $this->db->rollback();
+                error_log('Item pull from SQL: ' . $e->getMessage());
+                $result = ['status' => 'failed', 'message' => 'Failed to save items'];
+                $err = $result['message'];
+            }
+        }
+
+        // Log SQL's own response; status goes first because the API Log screen reads SUCCESS/FAILED from the start of the text
+        if (is_array($responseData)) {
+            $responseToLog = json_encode(['status' => $result['status']] + $responseData, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response;
+        }
+        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
+        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
+        $stmtU->execute();
+        $stmtU->close();
+
+        return $result;
+    }
+
+    /**
+     * Add or update SQL Account items (with their UOM conversions) in the company, by item code.
+     * @return array ['added' => n, 'updated' => n]
+     */
+    private function upsertSqlItems($rows, $companyId) {
+        $added = 0;
+        $updated = 0;
+        $seen = [];
+        $units = [];
+
+        foreach ($rows as $row) {
+            $code = trim((string) ($row['CODE'] ?? ''));
+            $name = trim((string) ($row['DESCRIPTION'] ?? ''));
+            if ($code === '' || $name === '' || isset($seen[$code])) {
+                continue;
+            }
+            $seen[$code] = true;
+
+            $uom = $this->getOrCreateUnitId($row['UOM'] ?? '', $companyId, $units);
+            // A 0 price in SQL means not set - null keeps the local price
+            $cost  = (float) ($row['REFCOST'] ?? 0);
+            $price = (float) ($row['REFPRICE'] ?? 0);
+            $purchasePrice = $cost > 0 ? $cost : null;
+            $sellingPrice  = $price > 0 ? $price : null;
+
+            $stmt = $this->db->prepare("SELECT id, name FROM {$this->table} WHERE product_code=? AND company=? AND status='0'");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('si', $code, $companyId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $existing = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if ($existing) {
+                $productId = (int) $existing['id'];
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET name=?, uom=?, purchase_price=COALESCE(?, purchase_price), selling_price=COALESCE(?, selling_price), is_manual='N', modified_by=? WHERE id=?");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('siddsi', $name, $uom, $purchasePrice, $sellingPrice, $this->username, $productId);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+
+                if ($existing['name'] !== $name) {
+                    // Items are used as both sales products and purchase raw materials
+                    foreach (['Product', 'Raw Material'] as $module) {
+                        $this->updateMasterDataNameValue($existing['name'], $name, $module, $companyId);
+                    }
+                }
+                $updated++;
+            } else {
+                $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, uom, purchase_price, selling_price, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('issiddss', $companyId, $code, $name, $uom, $purchasePrice, $sellingPrice, $this->username, $this->username);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $productId = $stmt->insert_id;
+                $stmt->close();
+                $added++;
+            }
+
+            // SQL is the source of the conversions - replace the item's active rows
+            $stmt = $this->db->prepare("UPDATE Product_Uom SET status = 1 WHERE product_id = ? AND status = 0");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('i', $productId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $stmt->close();
+
+            foreach ((array) ($row['conversions'] ?? []) as $conversion) {
+                $unitId = $this->getOrCreateUnitId($conversion['UOM'] ?? '', $companyId, $units);
+                if ($unitId === null) {
+                    continue;
+                }
+                $rate = (string) ($conversion['RATE'] ?? '');
+                $stmt = $this->db->prepare("INSERT INTO Product_Uom (product_id, unit_id, rate) VALUES (?, ?, ?)");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('iis', $productId, $unitId, $rate);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+            }
+        }
+
+        return ['added' => $added, 'updated' => $updated];
+    }
+
+    /**
+     * The company's unit id for a SQL Account UOM, created when missing. Null when blank.
+     */
+    private function getOrCreateUnitId($unit, $companyId, &$cache) {
+        $unit = trim((string) $unit);
+        if ($unit === '') {
+            return null;
+        }
+        $key = strtoupper($unit);
+        if (isset($cache[$key])) {
+            return $cache[$key];
+        }
+
+        $stmt = $this->db->prepare("SELECT id FROM Units WHERE UPPER(unit)=UPPER(?) AND company=? AND status=0");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('si', $unit, $companyId);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if ($row) {
+            $cache[$key] = (int) $row['id'];
+        } else {
+            $stmt = $this->db->prepare("INSERT INTO Units (unit, company, created_by) VALUES (?, ?, ?)");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('sis', $unit, $companyId, $this->username);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $cache[$key] = $stmt->insert_id;
+            $stmt->close();
+        }
+
+        return $cache[$key];
+    }
+
+    private function ensureConnection() {
+        try {
+            $alive = $this->db && $this->db->ping();
+        } catch (Throwable $e) {
+            $alive = false;
+        }
+
+        if (!$alive) {
+            try { $this->db->close(); } catch (Throwable $e) {}
+            require __DIR__ . '/../db_connect.php';
+            $this->db = $db;
+        }
     }
 
     /**
