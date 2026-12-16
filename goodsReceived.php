@@ -855,7 +855,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     returnString += `
                         <tr>
                             <td>${displayValue(weights[i].transaction_id)}</td>
-                            <td>${displayValue(weights[i].delivery_no)}</td>
+                            <td>${displayValue(weights[i].purchase_order)}</td>
                             <td>${displayValue(weights[i].lorry_plate_no1)}</td>
                             <td>${displayValue(weights[i].transporter)}</td>
                             <td>${displayValue(weights[i].destination)}</td>
@@ -1123,7 +1123,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     <tr>
                         <td><input type="checkbox" class="gr-checkbox" value="${w.id}"></td>
                         <td>${displayValue(w.transaction_id)}</td>
-                        <td>${displayValue(w.delivery_no)}</td>
+                        <td>${displayValue(w.purchase_order)}</td>
                         <td>${displayValue(w.lorry_plate_no1)}</td>
                         <td>${displayValue(w.transporter)}</td>
                         <td>${displayValue(w.destination)}</td>
