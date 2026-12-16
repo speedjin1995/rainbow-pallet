@@ -255,7 +255,13 @@ class GoodsReceivedService extends BaseService {
             ];
         }
 
-        return $this->sendToApi($login['url'] . '/goods_receive', array_values($poGroups), $login);
+        // Weighing ids per PO, to mark synced once SQL accepts that PO
+        $idsByPo = [];
+        foreach ($rows as $row) {
+            $idsByPo[trim($row['purchase_order'])][] = intval($row['id']);
+        }
+
+        return $this->sendToApi($login['url'] . '/goods_receive', array_values($poGroups), $login, $idsByPo);
     }
 
     /**
@@ -513,7 +519,7 @@ class GoodsReceivedService extends BaseService {
     /**
      * Log the request to Api_Log, post it to the SQL API and log the response
      */
-    private function sendToApi($url, $records, $login) {
+    private function sendToApi($url, $records, $login, $idsByPo) {
         $services    = 'PostGoodReceived';
         $jsonPayload = json_encode($records, JSON_UNESCAPED_UNICODE);
 
@@ -545,13 +551,6 @@ class GoodsReceivedService extends BaseService {
         $apiResponse = json_decode($response, true);
 
         if ($httpCode === 200 && isset($apiResponse['status']) && $apiResponse['status'] === 'success') {
-            /*foreach ($poGroup["items"] as $transactionId) {
-                $stmtUpdateWeight = $db->prepare("UPDATE weight SET synced = 'Y' WHERE transaction_id = ?");
-                $stmtUpdateWeight->bind_param('s', $transactionId);
-                $stmtUpdateWeight->execute();
-                $stmtUpdateWeight->close();
-            }*/
-
             // The API answers success for the batch even when SQL rejects a PO - check each one
             $errors = [];
             foreach ((array) ($apiResponse['results'] ?? []) as $item) {
@@ -594,6 +593,23 @@ class GoodsReceivedService extends BaseService {
         // The API call can outlive the DB connection - reconnect before logging the response
         $this->ensureConnection();
 
+        // Mark the weighings of every PO that SQL accepted, even when others in the batch failed
+        $postedIds = [];
+        foreach ((array) ($result['posted'] ?? []) as $item) {
+            if (($item['status'] ?? '') === 'success') {
+                $postedIds = array_merge($postedIds, $idsByPo[trim((string) ($item['po_number'] ?? ''))] ?? []);
+            }
+        }
+
+        try {
+            $this->markSynced($postedIds);
+        } catch (Exception $e) {
+            error_log('GoodsReceived mark synced (ids ' . implode(',', $postedIds) . '): ' . $e->getMessage());
+            $result['status']   = 'failed';
+            $result['message'] .= '<br>Posted to SQL but not marked as synced. Do not post again, please contact support.';
+            $responseToLog = json_encode($result);
+        }
+
         // Update the same Api_Log record with the response
         $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
         $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
@@ -601,6 +617,22 @@ class GoodsReceivedService extends BaseService {
         $stmtU->close();
 
         return $result;
+    }
+
+    private function markSynced($ids) {
+        if (empty($ids)) {
+            return;
+        }
+
+        $stmt = $this->db->prepare("UPDATE Weight SET synced = 'Y', modified_by = ?, modified_date = NOW() WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('s' . str_repeat('i', count($ids)), $this->username, ...$ids);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $stmt->close();
     }
 
     /**
