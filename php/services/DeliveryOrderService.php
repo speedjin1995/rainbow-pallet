@@ -635,7 +635,7 @@ class DeliveryOrderService extends BaseService {
         if ($fromDate !== null) {
             $sql .= " AND transaction_date >= ?"; $types .= 's'; $values[] = $fromDate;
         }
-        $toDate = $this->toDbDateTime($input['toDate'] ?? '');
+        $toDate = $this->toDbDateTime($input['toDate'] ?? '', true);
         if ($toDate !== null) {
             $sql .= " AND transaction_date <= ?"; $types .= 's'; $values[] = $toDate;
         }
@@ -687,7 +687,7 @@ class DeliveryOrderService extends BaseService {
         if ($from !== null) {
             $sql .= " AND transaction_date >= ?"; $types .= 's'; $values[] = $from;
         }
-        $to = $this->toDbDateTime($toDate);
+        $to = $this->toDbDateTime($toDate, true);
         if ($to !== null) {
             $sql .= " AND transaction_date <= ?"; $types .= 's'; $values[] = $to;
         }
@@ -878,12 +878,12 @@ class DeliveryOrderService extends BaseService {
         }
     }
 
-    private function toDbDateTime($value) {
+    private function toDbDateTime($value, $endOfDay = false) {
         if ($value === null || $value === '') {
             return null;
         }
-        $dateTime = DateTime::createFromFormat('d-m-Y H:i:s', $value);
-        return $dateTime ? $dateTime->format('Y-m-d H:i:s') : null;
+        $dateTime = DateTime::createFromFormat('d-m-Y', $value);
+        return $dateTime ? $dateTime->format($endOfDay ? 'Y-m-d 23:59:59' : 'Y-m-d 00:00:00') : null;
     }
 
     private function formatDate($value) {

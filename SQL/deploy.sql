@@ -4560,5 +4560,4 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELE
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'all_code', 'All', '全部', 'Semua', 'அனைத்தும்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'all_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'full_request_code', 'Full Request', '完整请求', 'Permintaan Penuh', 'முழு கோரிக்கை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'full_request_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'full_response_code', 'Full Response', '完整响应', 'Respons Penuh', 'முழு பதில்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'full_response_code');
-
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'pull_from_sql_code', 'Pull From SQL', '从SQL拉取', 'Tarik Dari SQL', 'SQL இலிருந்து இழு' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'pull_from_sql_code');

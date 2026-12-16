@@ -387,17 +387,12 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
 
         //Date picker
         $('#fromDateSearch').flatpickr({
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
+            dateFormat: "d-m-Y",
             defaultDate: yesterday
         });
 
         $('#toDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: today
         });
 
