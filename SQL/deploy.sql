@@ -4531,3 +4531,17 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALU
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'password_code', 'Password', '密码', 'Kata Laluan', 'கடவுச்சொல்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'password_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('leave_blank_keep_password_code', 'Leave blank to keep current password', '留空以保留当前密码', 'Biarkan kosong untuk mengekalkan kata laluan semasa', 'தற்போதைய கடவுச்சொல்லை வைத்திருக்க காலியாக விடவும்');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'database_code', 'Database', '数据库', 'Pangkalan Data', 'தரவுத்தளம்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'database_code');
+
+CREATE TABLE IF NOT EXISTS `Api_Log` (
+  `id` int(15) NOT NULL AUTO_INCREMENT,
+  `services` varchar(50) DEFAULT NULL,
+  `method` varchar(10) DEFAULT NULL,
+  `url` varchar(500) DEFAULT NULL,
+  `request` longtext DEFAULT NULL,
+  `request_datetime` datetime NOT NULL DEFAULT current_timestamp(),
+  `response` longtext DEFAULT NULL,
+  `response_datetime` datetime DEFAULT NULL,
+  `status_code` int(5) DEFAULT NULL,
+  `error_message` longtext DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
