@@ -104,6 +104,19 @@ class DeliveryOrderController extends BaseController {
         exit;
     }
 
+    public function handlePostSawnTimber() {
+        $this->requirePermission('post_to_sql');
+        try {
+            $result = $this->service->postSawnTimber($_POST);
+            $this->response($result['status'], $result['message'], array_diff_key($result, ['status' => 1, 'message' => 1]));
+        } catch (mysqli_sql_exception $e) {
+            error_log('DeliveryOrder postSawnTimber: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        } catch (Exception $e) {
+            $this->failed($e->getMessage());
+        }
+    }
+
     public function handleGetSawnTimberDetails() {
         $this->requirePermission('view');
         $id = $this->getRequiredPost('id');

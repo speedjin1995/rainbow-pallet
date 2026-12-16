@@ -492,7 +492,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
             });
 
             if (selectedIds.length > 0) {
-                if (confirm('Are you sure you want to post to SQL these items?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/goodsReceived/index.php', {
                         action: 'post',
@@ -528,7 +528,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                 }
             } 
             else {
-                if (confirm('Are you sure you want to post to SQL?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/goodsReceived/index.php', {
                         action: 'post',
@@ -1150,7 +1150,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     alert('Please select at least one GR to post');
                     return;
                 }
-                if (!confirm('Are you sure you want to post to SQL these items?')) {
+                if (!confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     return;
                 }
 

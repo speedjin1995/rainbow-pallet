@@ -97,7 +97,9 @@ $showSawnTimberTab = $canViewAllCompanies || $companyHasSawnTimber === 'Y';
 // (the row button and the save endpoint check the weighing's own transaction type)
 $canEditSawnTimber = $showSawnTimberTab && hasModulePermission('Sawn Timber', 'Sawn Timber', ['edit']);
 $canEditSawnTimberWeight = $showSawnTimberTab && hasPermission('Weighing', ['edit']);
-$showSawnTimberActions = $canEditSawnTimber || $canEditSawnTimberWeight;
+// Row Post to SQL - same permission as the tab's Post to SQL button
+$canPostSawnTimber = $showSawnTimberTab && hasModulePermission('Accounting', 'Delivery Order', ['post_to_sql']);
+$showSawnTimberActions = $canEditSawnTimber || $canEditSawnTimberWeight || $canPostSawnTimber;
 
 // Search lists - plants are filtered by id, customer / supplier by "type:code"
 if ($showSawnTimberTab) {
@@ -824,7 +826,7 @@ if ($canEditSawnTimber) {
             });
 
             if (selectedIds.length > 0) {
-                if (confirm('Are you sure you want to post to SQL these items?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/deliveryOrder/index.php', {
                         action: 'post',
@@ -855,7 +857,7 @@ if ($canEditSawnTimber) {
                     });
                 }
             } else {
-                if (confirm('Are you sure you want to post to SQL?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/deliveryOrder/index.php', {
                         action: 'post',
@@ -1505,7 +1507,7 @@ if ($canEditSawnTimber) {
                     });
 
                     if (selectedDOs.length > 0) {
-                        if (confirm('Are you sure you want to post to SQL these items?')) {
+                        if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                             $('#spinnerLoading').show();
                             $.post('php/modules/deliveryOrder/index.php', {
                                 action: 'post',
@@ -1543,6 +1545,7 @@ if ($canEditSawnTimber) {
     // 3. DO (Sawn Timber)
     // =========================================================================
     var canEditSawnTimber = <?= $canEditSawnTimber ? 'true' : 'false' ?>;
+    var canPostSawnTimber = <?= $canPostSawnTimber ? 'true' : 'false' ?>;
     var sawnTimberTable = null; // DO (Sawn Timber) DataTable, created the first time the tab is opened
 
     // Search bar, list, expandable rows, Export Excel and Post to SQL of the DO (Sawn Timber) tab
@@ -1634,9 +1637,52 @@ if ($canEditSawnTimber) {
             }
         });
 
-        // Post to SQL for sawn timber - screen only for now, the posting logic comes later
+        // Post to SQL - the ticked sawn timber records, or every record matching the filters when none is ticked
+        // (one DO per record, one item line per sawn timber detail)
         $('#stPostSQL').on('click', function () {
-            toastr["info"](<?= json_encode($languageArray['coming_soon_code'][$language] ?? 'Coming soon') ?>, <?= json_encode($languageArray['post_to_sql_code'][$language]) ?>);
+            var selectedIds = [];
+
+            $("#sawnTimberTable > tbody > tr > td.select-checkbox input[type='checkbox']").each(function () {
+                if (this.checked) {
+                    selectedIds.push($(this).val());
+                }
+            });
+
+            postSawnTimber(selectedIds);
+        });
+    }
+
+    // Post sawn timber records to SQL: the given record ids (row button / ticked rows),
+    // or every record matching the filters when the list is empty
+    function postSawnTimber(selectedIds) {
+        if (!confirm(selectedIds.length > 0 ? '<?=$languageArray['confirm_post_sql_items_code'][$language]?>' : '<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
+            return;
+        }
+
+        $('#spinnerLoading').show();
+        $.post('php/modules/deliveryOrder/index.php', {
+            action: 'postSawnTimber',
+            fromDate: $('#stFromDateSearch').val(),
+            toDate: $('#stToDateSearch').val(),
+            company: $('#stCompanySearch').val() || '',
+            plant: $('#stPlantSearch').val() || '',
+            transactionId: $('#stTransactionIdSearch').val() || '',
+            customerSupplier: $('#stCustomerSupplierSearch').val() || '',
+            userID: selectedIds,
+            type: selectedIds.length > 0 ? 'MULTI' : 'ALL'
+        }, function (data) {
+            var obj = JSON.parse(data);
+            $('#spinnerLoading').hide();
+
+            if (obj.status === 'success') {
+                sawnTimberTable.ajax.reload(null, false);
+                toastr["success"](obj.message, "Success:");
+            } else if (obj.status === 'failed') {
+                sawnTimberTable.ajax.reload(null, false);
+                toastr["error"](obj.message, "Failed:");
+            } else {
+                toastr["error"]("Something wrong when activate", "Failed:");
+            }
         });
     }
 
@@ -1692,19 +1738,35 @@ if ($canEditSawnTimber) {
                     orderable: false,
                     responsivePriority: 1,
                     render: function (data, type, row) {
-                        var buttons = '<div class="row g-1 d-flex">';
+                        // One action button with a dropdown, same as the DO (Sales) table
+                        var items = '';
 
                         // Edit the weighing tied to this sawn timber record
                         if (row.weight_id && canEditWeighingType(row.transaction_status)) {
-                            buttons += '<div class="col-auto"><button title="<?=$languageArray['edit_code'][$language]?> - <?=$languageArray['weighing_code'][$language]?>" type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); editWeight(' + row.weight_id + ', \x27N\x27)"><i class="mdi mdi-weight"></i></button></div>';
+                            items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editWeight(' + row.weight_id + ', \x27N\x27)"><i class="mdi mdi-weight align-middle me-1"></i> <?=$languageArray['weight_out_code'][$language]?></a></li>';
                         }
 
                         // Edit the sawn timber record itself
                         if (canEditSawnTimber) {
-                            buttons += '<div class="col-auto"><button title="<?=$languageArray['edit_code'][$language]?> - <?=$languageArray['sawn_timber_code'][$language]?>" type="button" class="btn btn-info btn-sm" onclick="event.stopPropagation(); editSawnTimber(' + data + ')"><i class="fas fa-pen"></i></button></div>';
+                            items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editSawnTimber(' + data + ')"><i class="fas fa-pen align-middle me-1"></i> <?=$languageArray['edit_code'][$language]?></a></li>';
                         }
 
-                        return buttons + '</div>';
+                        // Post this record to SQL - only an unsynced Sales weighing can be posted as a DO
+                        if (canPostSawnTimber && row.weight_id && row.transaction_status === 'Sales' && row.synced !== 'Y') {
+                            items += '<li><a class="dropdown-item post-item-btn" onclick="event.stopPropagation(); postSawnTimber([' + data + '])"><i class="ri-send-plane-line align-middle me-1"></i> <?=$languageArray['post_code'][$language]?></a></li>';
+                        }
+
+                        if (items === '') {
+                            return '';
+                        }
+                        return `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="ri-more-fill align-middle"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                            </div>
+                        `;
                     }
                 }<?php endif; ?>
             ]

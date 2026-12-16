@@ -3,10 +3,24 @@ require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
 require_once __DIR__ . '/ItemService.php';
 require_once __DIR__ . '/SqlSetupService.php';
+require_once __DIR__ . '/ApiService.php';
+require_once __DIR__ . '/DeliveryOrderPayloadBuilder.php';
 
+/**
+ * Delivery Order (Accounting) - DO and DO (Sawn Timber) tabs:
+ * listings, Excel exports, Post to SQL and Update Price
+ */
 class DeliveryOrderService extends BaseService {
     const MODULE = 'Delivery Order';
     const GROUP_BY = ' GROUP BY company_id, plant_code, product_code, customer_code';
+
+    // SQL Connector API
+    const API_SERVICE  = 'PostDeliveryOrder';
+    const API_ENDPOINT = '/delivery_order';
+
+    // Excel export columns (UNITPRICE / Amount only with the include_price permission, then Remarks)
+    const EXPORT_FIELDS       = ['DocNo', 'DOCREF2', 'DOCDATE', 'DESCRIPTION2', 'CODE', 'COMPANYNAME', 'ITEMCODE', 'DESCRIPTION', 'REMARK2', 'SHIPPER', 'DOCREF1', 'DOCNOEX', 'REMARK1', 'QTY', 'UOM', 'PROJECT', 'LOCATION'];
+    const EXPORT_PRICE_FIELDS = ['UNITPRICE', 'Amount'];
 
     // DataTables column => DB column (only whitelisted columns can be sorted)
     private $sortColumns = [
@@ -32,13 +46,19 @@ class DeliveryOrderService extends BaseService {
         'total_tons'        => 'total_tons',
     ];
 
+    private $payloadBuilder;
+
+    public function __construct($db, $username) {
+        parent::__construct($db, $username);
+        $this->payloadBuilder = new DeliveryOrderPayloadBuilder();
+    }
+
+    /* ---------------------------------------------------------------------
+     * Listing
+     * ------------------------------------------------------------------- */
+
     public function filter($post) {
-        $draw       = intval($post['draw'] ?? 0);
-        $start      = intval($post['start'] ?? 0);
-        $length     = intval($post['length'] ?? 10);
-        $columnName = $post['columns'][$post['order'][0]['column'] ?? 0]['data'] ?? 'id';
-        $sortColumn = $this->sortColumns[$columnName] ?? 'id';
-        $sortOrder  = strtolower($post['order'][0]['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
+        $page = $this->getDataTablesParams($post, $this->sortColumns, 'id');
 
         $scope   = $this->buildScope($post['company'] ?? null);
         $filters = $this->buildFilters($post);
@@ -58,9 +78,9 @@ class DeliveryOrderService extends BaseService {
         );
 
         $rows = $this->fetchAll(
-            "SELECT * FROM Weight WHERE 1=1" . $scope['sql'] . $filters['sql'] . self::GROUP_BY . " ORDER BY {$sortColumn} {$sortOrder} LIMIT ?, ?",
+            "SELECT * FROM Weight WHERE 1=1" . $scope['sql'] . $filters['sql'] . self::GROUP_BY . " ORDER BY {$page['sortColumn']} {$page['sortOrder']} LIMIT ?, ?",
             $scope['types'] . $filters['types'] . 'ii',
-            array_merge($scope['values'], $filters['values'], [$start, $length])
+            array_merge($scope['values'], $filters['values'], [$page['start'], $page['length']])
         );
 
         $data = [];
@@ -93,12 +113,7 @@ class DeliveryOrderService extends BaseService {
             ];
         }
 
-        return [
-            'draw'                 => $draw,
-            'iTotalRecords'        => $totalRecords,
-            'iTotalDisplayRecords' => $totalFiltered,
-            'aaData'               => $data,
-        ];
+        return $this->dataTablesResponse($page['draw'], $totalRecords, $totalFiltered, $data);
     }
 
     /**
@@ -106,12 +121,7 @@ class DeliveryOrderService extends BaseService {
      * restricted to the user's Delivery Order company/plant scope
      */
     public function filterSawnTimber($post) {
-        $draw       = intval($post['draw'] ?? 0);
-        $start      = intval($post['start'] ?? 0);
-        $length     = intval($post['length'] ?? 10);
-        $columnName = $post['columns'][$post['order'][0]['column'] ?? 0]['data'] ?? 'id';
-        $sortColumn = $this->sawnTimberSortColumns[$columnName] ?? 'h.id';
-        $sortOrder  = strtolower($post['order'][0]['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
+        $page = $this->getDataTablesParams($post, $this->sawnTimberSortColumns, 'h.id');
 
         $scope   = $this->buildSawnTimberScope($post['company'] ?? null);
         $filters = $this->buildSawnTimberFilters($post);
@@ -125,13 +135,13 @@ class DeliveryOrderService extends BaseService {
         )[0]['c'] ?? 0;
 
         $rows = $this->fetchAll(
-            "SELECT h.id, h.company_id, h.plant_id, h.weight_id, h.record_date, w.transaction_id, w.delivery_no, w.transaction_status,
+            "SELECT h.id, h.company_id, h.plant_id, h.weight_id, h.record_date, w.transaction_id, w.delivery_no, w.transaction_status, w.synced,
                 COALESCE(w.customer_name, w.supplier_name, '') AS customer_supplier,
                 COALESCE((SELECT SUM(d.pieces) FROM Sawn_Timber_Detail d WHERE d.header_id = h.id), 0) AS total_pieces,
                 COALESCE((SELECT SUM(d.tons) FROM Sawn_Timber_Detail d WHERE d.header_id = h.id), 0) AS total_tons"
-            . $from . $scope['sql'] . $filters['sql'] . " ORDER BY {$sortColumn} {$sortOrder} LIMIT ?, ?",
+            . $from . $scope['sql'] . $filters['sql'] . " ORDER BY {$page['sortColumn']} {$page['sortOrder']} LIMIT ?, ?",
             $scope['types'] . $filters['types'] . 'ii',
-            array_merge($scope['values'], $filters['values'], [$start, $length])
+            array_merge($scope['values'], $filters['values'], [$page['start'], $page['length']])
         );
 
         $data = [];
@@ -149,15 +159,11 @@ class DeliveryOrderService extends BaseService {
                 'total_tons'        => number_format((float) $row['total_tons'], 4, '.', ''),
                 'weight_id'         => $row['weight_id'],
                 'transaction_status' => $row['transaction_status'],
+                'synced'            => $row['synced'],
             ];
         }
 
-        return [
-            'draw'                 => $draw,
-            'iTotalRecords'        => $totalRecords,
-            'iTotalDisplayRecords' => $totalFiltered,
-            'aaData'               => $data,
-        ];
+        return $this->dataTablesResponse($page['draw'], $totalRecords, $totalFiltered, $data);
     }
 
     /**
@@ -180,19 +186,15 @@ class DeliveryOrderService extends BaseService {
         return $header;
     }
 
+    /* ---------------------------------------------------------------------
+     * Excel export
+     * ------------------------------------------------------------------- */
+
     /**
      * Build the tab-separated Excel export
      * isMulti = 'Y' exports every weighing in the selected groups, otherwise every weighing matching the filters
      */
     public function export($get) {
-        $includePrice = hasModulePermission('Accounting', self::MODULE, ['include_price']);
-
-        $fields = ['DocNo', 'DOCREF2', 'DOCDATE', 'DESCRIPTION2', 'CODE', 'COMPANYNAME', 'ITEMCODE', 'DESCRIPTION', 'REMARK2', 'SHIPPER', 'DOCREF1', 'DOCNOEX', 'REMARK1', 'QTY', 'UOM', 'PROJECT', 'LOCATION'];
-        if ($includePrice) {
-            array_push($fields, 'UNITPRICE', 'Amount');
-        }
-        $fields[] = 'Remarks';
-
         if (($get['isMulti'] ?? 'N') === 'Y') {
             $rows = [];
             foreach ($this->fetchSelected($get['id'] ?? '', $get['company'] ?? null) as $group) {
@@ -208,36 +210,12 @@ class DeliveryOrderService extends BaseService {
             );
         }
 
-        $excelData = implode("\t", $fields) . "\n";
-        if (empty($rows)) {
-            $excelData .= 'No records found...' . "\n";
-        }
-
-        foreach ($rows as $row) {
+        return $this->buildExcel($rows, 'DO-data_' . date('Y-m-d') . '.xls', function ($row) {
             $qty       = (float) $row['nett_weight1'] / 1000;
-            $unitPrice = $row['unit_price'] ?? 0;
             $plantCode = $row['plant_code'];
-
-            $lineData = ['', $row['transaction_id'], $this->formatDate($row['transaction_date']), $row['lorry_plate_no1'], $row['customer_code'], $row['customer_name'], $row['product_code'], $row['product_name'], $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'MT', $plantCode, $plantCode];
-            if ($includePrice) {
-                array_push($lineData, $unitPrice, $qty * (float) $unitPrice);
-            }
-            $lineData[] = $row['remarks'];
-
-            foreach ($lineData as $key => $value) {
-                if ($key == 3) { // lorry_plate_no1 is at index 3
-                    $lineData[$key] = '="' . $value . '"';
-                } else {
-                    $lineData[$key] = $this->filterExcelValue($value);
-                }
-            }
-            $excelData .= implode("\t", $lineData) . "\n";
-        }
-
-        return [
-            'fileName' => 'DO-data_' . date('Y-m-d') . '.xls',
-            'content'  => $excelData,
-        ];
+            $line = ['', $row['transaction_id'], DeliveryOrderPayloadBuilder::formatDocDate($row['transaction_date']), $row['lorry_plate_no1'], $row['customer_code'], $row['customer_name'], $row['product_code'], $row['product_name'], $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'MT', $plantCode, $plantCode];
+            return [$line, $qty, $row['unit_price'] ?? 0, $row['remarks']];
+        });
     }
 
     /**
@@ -246,21 +224,11 @@ class DeliveryOrderService extends BaseService {
      * isMulti = 'Y' exports the selected sawn timber records, otherwise every record matching the filters
      */
     public function exportSawnTimber($get) {
-        $includePrice = hasModulePermission('Accounting', self::MODULE, ['include_price']);
-
-        $fields = ['DocNo', 'DOCREF2', 'DOCDATE', 'DESCRIPTION2', 'CODE', 'COMPANYNAME', 'ITEMCODE', 'DESCRIPTION', 'REMARK2', 'SHIPPER', 'DOCREF1', 'DOCNOEX', 'REMARK1', 'QTY', 'UOM', 'PROJECT', 'LOCATION'];
-        if ($includePrice) {
-            array_push($fields, 'UNITPRICE', 'Amount');
-        }
-        $fields[] = 'Remarks';
-
         $scope = $this->buildSawnTimberScope($get['company'] ?? null);
         if (($get['isMulti'] ?? 'N') === 'Y') {
-            $ids = array_values(array_filter(array_map('intval', explode(',', (string) ($get['id'] ?? '')))));
-            if (empty($ids)) {
+            $filters = $this->buildIdFilter($get['id'] ?? '', 'h.id');
+            if ($filters === null) {
                 $filters = ['sql' => " AND 1=0", 'types' => '', 'values' => []];
-            } else {
-                $filters = ['sql' => " AND h.id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")", 'types' => str_repeat('i', count($ids)), 'values' => $ids];
             }
         } else {
             $filters = $this->buildSawnTimberFilters($get);
@@ -282,40 +250,20 @@ class DeliveryOrderService extends BaseService {
             array_merge($scope['values'], $filters['values'])
         );
 
-        $excelData = implode("\t", $fields) . "\n";
-        if (empty($rows)) {
-            $excelData .= 'No records found...' . "\n";
-        }
-
-        foreach ($rows as $row) {
+        return $this->buildExcel($rows, 'DO-sawn-timber-data_' . date('Y-m-d') . '.xls', function ($row) {
             $qty       = (float) $row['pieces'];
-            $unitPrice = $row['unit_price'] ?? 0;
             $plantCode = $row['plant_code'];
-            $docDate   = $this->formatDate($row['transaction_date'] ?: $row['record_date']);
+            $docDate   = DeliveryOrderPayloadBuilder::formatDocDate($row['transaction_date'] ?: $row['record_date']);
             // Item size as L x W x H (H = thickness), without trailing zeros
             $size      = ((float) $row['length']) . ' x ' . ((float) $row['width']) . ' x ' . ((float) $row['thick']);
-
-            $lineData = ['', $row['transaction_id'], $docDate, $row['lorry_plate_no1'], $row['party_code'], $row['party_name'], $row['product_code'], $size, $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'PCS', $plantCode, $plantCode];
-            if ($includePrice) {
-                array_push($lineData, $unitPrice, $qty * (float) $unitPrice);
-            }
-            $lineData[] = $row['remarks'];
-
-            foreach ($lineData as $key => $value) {
-                if ($key == 3) { // lorry_plate_no1 is at index 3
-                    $lineData[$key] = '="' . $value . '"';
-                } else {
-                    $lineData[$key] = $this->filterExcelValue($value);
-                }
-            }
-            $excelData .= implode("\t", $lineData) . "\n";
-        }
-
-        return [
-            'fileName' => 'DO-sawn-timber-data_' . date('Y-m-d') . '.xls',
-            'content'  => $excelData,
-        ];
+            $line = ['', $row['transaction_id'], $docDate, $row['lorry_plate_no1'], $row['party_code'], $row['party_name'], $row['product_code'], $size, $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'PCS', $plantCode, $plantCode];
+            return [$line, $qty, $row['unit_price'] ?? 0, $row['remarks']];
+        });
     }
+
+    /* ---------------------------------------------------------------------
+     * Post to SQL
+     * ------------------------------------------------------------------- */
 
     /**
      * Post delivery orders to the SQL accounting API
@@ -351,7 +299,85 @@ class DeliveryOrderService extends BaseService {
             throw new Exception('No record founds');
         }
 
-        // Each company has its own SQL login (Companies > SQL Configuration), so one post goes to one company
+        $login   = $this->getSqlLogin($rows);
+        $records = $this->payloadBuilder->fromWeighings($rows);
+        return $this->submitDeliveryOrders($login, $records, $this->groupIdsByDo($rows, 'id'));
+    }
+
+    /**
+     * Post sawn timber records to the SQL accounting API: one DO per record (its weighing's delivery_no),
+     * one item line per sawn timber detail. Only unsynced Sales weighings are posted.
+     * MULTI = selected sawn timber records, other = every record matching the filters
+     */
+    public function postSawnTimber($post) {
+        $scope = $this->buildSawnTimberScope($post['company'] ?? null);
+        if (($post['type'] ?? '') === 'MULTI') {
+            $filters = $this->buildIdFilter($post['userID'] ?? '', 'h.id');
+            if ($filters === null) {
+                throw new Exception('No record founds');
+            }
+        } else {
+            $filters = $this->buildSawnTimberFilters($post);
+        }
+
+        $rows = $this->fetchAll(
+            "SELECT h.record_date, w.id AS weight_id, w.company_id, w.transaction_id, w.transaction_date, w.lorry_plate_no1,
+                w.customer_code, w.customer_name, w.product_code, w.destination, w.transporter_code, w.purchase_order,
+                w.delivery_no, w.unit_price, w.plant_code,
+                d.lot, d.species, d.thick, d.width, d.length, d.pieces, d.tons
+                FROM Sawn_Timber_Header h
+                JOIN Sawn_Timber_Detail d ON d.header_id = h.id
+                JOIN Weight w ON h.weight_id = w.id
+                WHERE w.transaction_status = 'Sales' AND w.synced = 'N' AND w.is_cancel <> 'Y' AND w.status = '0'"
+                . $scope['sql'] . $filters['sql'] . " ORDER BY h.id ASC, d.id ASC",
+            $scope['types'] . $filters['types'],
+            array_merge($scope['values'], $filters['values'])
+        );
+
+        if (empty($rows)) {
+            throw new Exception('No record founds');
+        }
+
+        $login   = $this->getSqlLogin($rows);
+        $records = $this->payloadBuilder->fromSawnTimber($rows);
+        return $this->submitDeliveryOrders($login, $records, $this->groupIdsByDo($rows, 'weight_id'));
+    }
+
+    /**
+     * Send the DOs to SQL, mark the weighings of every DO that SQL accepted as synced
+     * (even when others in the batch failed) and log the response
+     */
+    private function submitDeliveryOrders($login, $records, $idsByDo) {
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->post(self::API_SERVICE, $login['url'] . self::API_ENDPOINT, $records, $login);
+        $this->db = $api->getConnection();
+
+        $result = $api->checkResults($response, 'do_number', 'Failed to insert');
+
+        $postedIds = [];
+        foreach ((array) ($result['posted'] ?? []) as $item) {
+            if (($item['status'] ?? '') === 'success') {
+                $postedIds = array_merge($postedIds, $idsByDo[$item['do_number'] ?? ''] ?? []);
+            }
+        }
+
+        try {
+            $this->markSynced($postedIds);
+        } catch (Exception $e) {
+            error_log('DeliveryOrder mark synced (ids ' . implode(',', $postedIds) . '): ' . $e->getMessage());
+            $result['status']   = 'failed';
+            $result['message'] .= '<br>Posted to SQL but not marked as synced. Do not post again, please contact support.';
+        }
+
+        $api->logResponse($response['logId'], $result, $response['httpCode'], $response['error']);
+        return $result;
+    }
+
+    /**
+     * SQL login of the rows' company - each company has its own SQL login
+     * (Companies > SQL Configuration), so one post goes to one company
+     */
+    private function getSqlLogin($rows) {
         $companyIds = array_unique(array_column($rows, 'company_id'));
         if (count($companyIds) > 1) {
             throw new Exception('Please select one company to post');
@@ -367,64 +393,43 @@ class DeliveryOrderService extends BaseService {
         if ($login === null) {
             throw new Exception('Please set up the SQL Configuration of this company first');
         }
-
-        $records = $this->buildDeliveryOrders($rows);
-
-        // Weighing ids behind each DO, to mark the posted ones as synced
-        $idsByDo = [];
-        foreach ($rows as $row) {
-            $idsByDo[trim((string) $row['delivery_no'])][] = intval($row['id']);
-        }
-
-        return $this->sendToApi($login['url'] . '/delivery_order', $records, $login, $idsByDo);
+        return $login;
     }
 
     /**
-     * Weighings as SQL Connector DOs: [{DO_NUMBER, items: [...]}], one DO per delivery_no.
-     * The API takes the DO header (customer, date, shipper) from the first item.
+     * Weighing ids behind each DO (unique), to mark the posted ones as synced
      */
-    private function buildDeliveryOrders($rows) {
-        $orders = [];
+    private function groupIdsByDo($rows, $idColumn) {
+        $idsByDo = [];
         foreach ($rows as $row) {
-            $doNumber = trim((string) ($row['delivery_no'] ?? ''));
-            if ($doNumber === '') {
-                throw new Exception($row['transaction_id'] . ': no DO number');
+            $doNumber = trim((string) $row['delivery_no']);
+            $weightId = intval($row[$idColumn]);
+            if (!in_array($weightId, $idsByDo[$doNumber] ?? [], true)) {
+                $idsByDo[$doNumber][] = $weightId;
             }
+        }
+        return $idsByDo;
+    }
 
-            $customerCode = $row['customer_code'] ?? '';
-            if (isset($orders[$doNumber]) && $orders[$doNumber]['items'][0]['CODE'] !== $customerCode) {
-                throw new Exception($doNumber . ': used by more than one customer');
-            }
-
-            $plantCode = $row['plant_code'];
-            $qty       = (float) $row['nett_weight1'] / 1000;
-            $unitPrice = (float) ($row['unit_price'] ?? 0);
-            $orders[$doNumber]['DO_NUMBER'] = $doNumber;
-            $orders[$doNumber]['items'][] = [
-                'DOCREF2'      => $row['transaction_id'],
-                'DOCDATE'      => $this->formatDate($row['transaction_date']),
-                'DESCRIPTION2' => $row['lorry_plate_no1'],
-                'CODE'         => $customerCode,
-                'COMPANYNAME'  => $row['customer_name'],
-                'ITEMCODE'     => $row['product_code'],
-                'DESCRIPTION'  => $row['product_name'],
-                'REMARK2'      => $row['destination'] ?? '-',
-                'SHIPPER'      => $row['transporter_code'] ?? '',
-                'DOCREF1'      => '',
-                'DOCNOEX'      => trim((string) ($row['purchase_order'] ?? '')),
-                'REMARK1'      => $doNumber,
-                'QTY'          => round($qty, 2),
-                'UOM'          => 'MT',
-                'PROJECT'      => $plantCode,
-                'LOCATION'     => $plantCode,
-                'UNITPRICE'    => round($unitPrice, 2),
-                'AMOUNT'       => round($qty * $unitPrice, 2),
-                'SO_NUMBER'    => '',
-            ];
+    private function markSynced($ids) {
+        if (empty($ids)) {
+            return;
         }
 
-        return array_values($orders);
+        $stmt = $this->db->prepare("UPDATE Weight SET synced = 'Y', modified_by = ?, modified_date = NOW() WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('s' . str_repeat('i', count($ids)), $this->username, ...$ids);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $stmt->close();
     }
+
+    /* ---------------------------------------------------------------------
+     * Update Price
+     * ------------------------------------------------------------------- */
 
     /**
      * Suggested unit prices for the Update Price toggle on the expandable weighing table.
@@ -506,48 +511,35 @@ class DeliveryOrderService extends BaseService {
         return (float) $value;
     }
 
+    /* ---------------------------------------------------------------------
+     * Query scope & filters
+     * ------------------------------------------------------------------- */
+
     /**
      * Base conditions for every DO query: completed sales weighings within the user's company/plant scope
      */
     private function buildScope($requestedCompany) {
-        $sql    = " AND is_complete = 'Y' AND is_cancel <> 'Y' AND status = '0' AND transaction_status = 'Sales'";
+        $sql  = " AND is_complete = 'Y' AND is_cancel <> 'Y' AND status = '0' AND transaction_status = 'Sales'";
         // DO (Sales) leaves out sawn timber products - those belong to the DO (Sawn Timber) tab
-        $sql   .= " AND NOT EXISTS (SELECT 1 FROM Product p JOIN Product_Categories pc ON p.category = pc.id"
-                . " WHERE p.product_code = Weight.product_code AND p.company = Weight.company_id AND pc.is_sawn_timber = 'Y')";
-        $types  = '';
-        $values = [];
+        $sql .= " AND NOT EXISTS (SELECT 1 FROM Product p JOIN Product_Categories pc ON p.category = pc.id"
+              . " WHERE p.product_code = Weight.product_code AND p.company = Weight.company_id AND pc.is_sawn_timber = 'Y')";
 
-        // Determine company on the backend - never trust frontend value for restricted users
-        if (hasModulePermission('Accounting', self::MODULE, ['view_all_companies'])) {
-            $companyId = ($requestedCompany !== null && $requestedCompany !== '' && $requestedCompany !== '-') ? intval($requestedCompany) : null;
-        } else {
-            $companyId = intval($_SESSION['company_id'] ?? 0);
-        }
-        if ($companyId !== null) {
-            $sql     .= " AND company_id = ?";
-            $types   .= 'i';
-            $values[] = $companyId;
-        }
-
-        if (!hasModulePermission('Accounting', self::MODULE, ['view_all_plants'])) {
-            $plants = $this->getAllowedPlantCodes();
-            if (empty($plants)) {
-                $sql .= " AND 1=0";
-            } else {
-                $sql   .= " AND plant_code IN (" . implode(',', array_fill(0, count($plants), '?')) . ")";
-                $types .= str_repeat('s', count($plants));
-                $values = array_merge($values, $plants);
-            }
-        }
-
-        return ['sql' => $sql, 'types' => $types, 'values' => $values];
+        return $this->buildCompanyPlantScope($requestedCompany, $sql, 'company_id', 'plant_code IN (%s)');
     }
 
     /**
      * Active sawn timber records within the user's company/plant scope (same rules as buildScope)
      */
     private function buildSawnTimberScope($requestedCompany) {
-        $sql    = " AND h.status = '0'";
+        return $this->buildCompanyPlantScope($requestedCompany, " AND h.status = '0'", 'h.company_id', 'h.plant_id IN (SELECT id FROM Plant WHERE plant_code IN (%s))');
+    }
+
+    /**
+     * $baseSql plus the user's company and plant restriction.
+     * $plantCondition is the plant SQL with %s where the plant code placeholders go.
+     */
+    private function buildCompanyPlantScope($requestedCompany, $baseSql, $companyColumn, $plantCondition) {
+        $sql    = $baseSql;
         $types  = '';
         $values = [];
 
@@ -558,7 +550,7 @@ class DeliveryOrderService extends BaseService {
             $companyId = intval($_SESSION['company_id'] ?? 0);
         }
         if ($companyId !== null) {
-            $sql     .= " AND h.company_id = ?";
+            $sql     .= " AND {$companyColumn} = ?";
             $types   .= 'i';
             $values[] = $companyId;
         }
@@ -568,48 +560,10 @@ class DeliveryOrderService extends BaseService {
             if (empty($plants)) {
                 $sql .= " AND 1=0";
             } else {
-                $sql   .= " AND h.plant_id IN (SELECT id FROM Plant WHERE plant_code IN (" . implode(',', array_fill(0, count($plants), '?')) . "))";
+                $sql   .= " AND " . sprintf($plantCondition, implode(',', array_fill(0, count($plants), '?')));
                 $types .= str_repeat('s', count($plants));
                 $values = array_merge($values, $plants);
             }
-        }
-
-        return ['sql' => $sql, 'types' => $types, 'values' => $values];
-    }
-
-    /**
-     * Optional search filters from the DO (Sawn Timber) tab
-     */
-    private function buildSawnTimberFilters($input) {
-        $sql    = '';
-        $types  = '';
-        $values = [];
-
-        $fromDate = DateTime::createFromFormat('d-m-Y', trim($input['fromDate'] ?? ''));
-        if ($fromDate) {
-            $sql .= " AND h.record_date >= ?"; $types .= 's'; $values[] = $fromDate->format('Y-m-d 00:00:00');
-        }
-        $toDate = DateTime::createFromFormat('d-m-Y', trim($input['toDate'] ?? ''));
-        if ($toDate) {
-            $sql .= " AND h.record_date <= ?"; $types .= 's'; $values[] = $toDate->format('Y-m-d 23:59:59');
-        }
-
-        $plantId = intval($input['plant'] ?? 0);
-        if ($plantId > 0) {
-            $sql .= " AND h.plant_id = ?"; $types .= 'i'; $values[] = $plantId;
-        }
-
-        $transactionId = trim($input['transactionId'] ?? '');
-        if ($transactionId !== '') {
-            $sql .= " AND w.transaction_id LIKE ?"; $types .= 's'; $values[] = "%{$transactionId}%";
-        }
-
-        // "customer:CODE" or "supplier:CODE"
-        list($partyType, $partyCode) = array_pad(explode(':', trim($input['customerSupplier'] ?? ''), 2), 2, '');
-        if ($partyCode !== '' && $partyType === 'customer') {
-            $sql .= " AND w.customer_code = ?"; $types .= 's'; $values[] = $partyCode;
-        } else if ($partyCode !== '' && $partyType === 'supplier') {
-            $sql .= " AND w.supplier_code = ?"; $types .= 's'; $values[] = $partyCode;
         }
 
         return ['sql' => $sql, 'types' => $types, 'values' => $values];
@@ -661,6 +615,59 @@ class DeliveryOrderService extends BaseService {
 
         return ['sql' => $sql, 'types' => $types, 'values' => $values];
     }
+
+    /**
+     * Optional search filters from the DO (Sawn Timber) tab
+     */
+    private function buildSawnTimberFilters($input) {
+        $sql    = '';
+        $types  = '';
+        $values = [];
+
+        $fromDate = DateTime::createFromFormat('d-m-Y', trim($input['fromDate'] ?? ''));
+        if ($fromDate) {
+            $sql .= " AND h.record_date >= ?"; $types .= 's'; $values[] = $fromDate->format('Y-m-d 00:00:00');
+        }
+        $toDate = DateTime::createFromFormat('d-m-Y', trim($input['toDate'] ?? ''));
+        if ($toDate) {
+            $sql .= " AND h.record_date <= ?"; $types .= 's'; $values[] = $toDate->format('Y-m-d 23:59:59');
+        }
+
+        $plantId = intval($input['plant'] ?? 0);
+        if ($plantId > 0) {
+            $sql .= " AND h.plant_id = ?"; $types .= 'i'; $values[] = $plantId;
+        }
+
+        $transactionId = trim($input['transactionId'] ?? '');
+        if ($transactionId !== '') {
+            $sql .= " AND w.transaction_id LIKE ?"; $types .= 's'; $values[] = "%{$transactionId}%";
+        }
+
+        // "customer:CODE" or "supplier:CODE"
+        list($partyType, $partyCode) = array_pad(explode(':', trim($input['customerSupplier'] ?? ''), 2), 2, '');
+        if ($partyCode !== '' && $partyType === 'customer') {
+            $sql .= " AND w.customer_code = ?"; $types .= 's'; $values[] = $partyCode;
+        } else if ($partyCode !== '' && $partyType === 'supplier') {
+            $sql .= " AND w.supplier_code = ?"; $types .= 's'; $values[] = $partyCode;
+        }
+
+        return ['sql' => $sql, 'types' => $types, 'values' => $values];
+    }
+
+    /**
+     * "AND $column IN (...)" for the selected ids (array or comma list), null when none is valid
+     */
+    private function buildIdFilter($ids, $column) {
+        $ids = array_values(array_filter(array_map('intval', is_array($ids) ? $ids : explode(',', (string) $ids))));
+        if (empty($ids)) {
+            return null;
+        }
+        return ['sql' => " AND {$column} IN (" . implode(',', array_fill(0, count($ids), '?')) . ")", 'types' => str_repeat('i', count($ids)), 'values' => $ids];
+    }
+
+    /* ---------------------------------------------------------------------
+     * Data access
+     * ------------------------------------------------------------------- */
 
     /**
      * Fetch selected Weight rows by id, restricted to the user's company/plant scope
@@ -746,141 +753,72 @@ class DeliveryOrderService extends BaseService {
         return $rows;
     }
 
+    /* ---------------------------------------------------------------------
+     * Helpers
+     * ------------------------------------------------------------------- */
+
     /**
-     * Log the request to Api_Log, post it to the SQL API and log the response
+     * Paging and whitelisted sort column of a DataTables server-side request
      */
-    private function sendToApi($url, $records, $login, $idsByDo) {
-        $services = 'PostDeliveryOrder';
-        $requests = json_encode($records);
+    private function getDataTablesParams($post, $sortColumns, $defaultSort) {
+        $columnName = $post['columns'][$post['order'][0]['column'] ?? 0]['data'] ?? 'id';
+        return [
+            'draw'       => intval($post['draw'] ?? 0),
+            'start'      => intval($post['start'] ?? 0),
+            'length'     => intval($post['length'] ?? 10),
+            'sortColumn' => $sortColumns[$columnName] ?? $defaultSort,
+            'sortOrder'  => strtolower($post['order'][0]['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC',
+        ];
+    }
 
-        // Insert request into Api_Log
-        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'POST', ?, ?, NOW())");
-        $stmtL->bind_param('sss', $services, $url, $requests);
-        $stmtL->execute();
-        $logId = $stmtL->insert_id;
-        $stmtL->close();
+    private function dataTablesResponse($draw, $totalRecords, $totalFiltered, $data) {
+        return [
+            'draw'                 => $draw,
+            'iTotalRecords'        => $totalRecords,
+            'iTotalDisplayRecords' => $totalFiltered,
+            'aaData'               => $data,
+        ];
+    }
 
-        // Send to API
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $requests);
-        // SQL login goes in headers, so it never lands in Api_Log with the request body
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json',
-            'X-SQL-Username: ' . $login['username'],
-            'X-SQL-Password: ' . $login['password'],
-            'X-SQL-Database: ' . $login['database'],
-        ]);
-        curl_setopt($ch, CURLOPT_POST, true);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err      = curl_error($ch);
-        curl_close($ch);
+    /**
+     * Tab-separated Excel file of the rows. $lineMapper turns a row into
+     * [line (EXPORT_FIELDS values), qty, unit price, remarks].
+     */
+    private function buildExcel($rows, $fileName, callable $lineMapper) {
+        $includePrice = hasModulePermission('Accounting', self::MODULE, ['include_price']);
 
-        // Decode API response (JSON string to array)
-        $responseData = json_decode($response, true);
+        $fields = self::EXPORT_FIELDS;
+        if ($includePrice) {
+            $fields = array_merge($fields, self::EXPORT_PRICE_FIELDS);
+        }
+        $fields[] = 'Remarks';
 
-        if ($httpCode === 200 && isset($responseData['status']) && $responseData['status'] === 'success') {
-            // The API answers success for the batch even when SQL rejects a record - check each one
-            $errors = [];
-            foreach ((array) ($responseData['results'] ?? []) as $item) {
-                if (($item['status'] ?? '') !== 'success') {
-                    $errors[] = htmlspecialchars(($item['do_number'] ?? '-') . ': ' . $this->getSqlErrorText($item['reason'] ?? ''));
+        $excelData = implode("\t", $fields) . "\n";
+        if (empty($rows)) {
+            $excelData .= 'No records found...' . "\n";
+        }
+
+        foreach ($rows as $row) {
+            list($lineData, $qty, $unitPrice, $remarks) = $lineMapper($row);
+            if ($includePrice) {
+                array_push($lineData, $unitPrice, $qty * (float) $unitPrice);
+            }
+            $lineData[] = $remarks;
+
+            foreach ($lineData as $key => $value) {
+                if ($key == 3) { // lorry_plate_no1 is at index 3
+                    $lineData[$key] = '="' . $value . '"';
+                } else {
+                    $lineData[$key] = $this->filterExcelValue($value);
                 }
             }
-
-            if (empty($errors)) {
-                $result = [
-                    'status'  => 'success',
-                    'message' => 'Post Successfully',
-                    'posted'  => $responseData['results'],
-                ];
-            } else {
-                $result = [
-                    'status'  => 'failed',
-                    'message' => count($errors) . ' record(s) failed to post:<br>' . implode('<br>', $errors),
-                    'posted'  => $responseData['results'],
-                ];
-            }
-        } else {
-            $result = [
-                'status'  => 'failed',
-                'message' => $responseData['message'] ?? 'Failed to insert',
-            ];
+            $excelData .= implode("\t", $lineData) . "\n";
         }
 
-        // The API call can outlive the DB connection - reconnect before logging the response
-        $this->ensureConnection();
-
-        // Mark the weighings of every DO that SQL accepted, even when others in the batch failed
-        $postedIds = [];
-        foreach ((array) ($result['posted'] ?? []) as $item) {
-            if (($item['status'] ?? '') === 'success') {
-                $postedIds = array_merge($postedIds, $idsByDo[$item['do_number'] ?? ''] ?? []);
-            }
-        }
-
-        try {
-            $this->markSynced($postedIds);
-        } catch (Exception $e) {
-            error_log('DeliveryOrder mark synced (ids ' . implode(',', $postedIds) . '): ' . $e->getMessage());
-            $result['status']   = 'failed';
-            $result['message'] .= '<br>Posted to SQL but not marked as synced. Do not post again, please contact support.';
-        }
-
-        // Update the same Api_Log record with the response
-        $responseToLog = json_encode($result);
-        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
-        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
-        $stmtU->execute();
-        $stmtU->close();
-
-        return $result;
-    }
-
-    private function markSynced($ids) {
-        if (empty($ids)) {
-            return;
-        }
-
-        $stmt = $this->db->prepare("UPDATE Weight SET synced = 'Y', modified_by = ?, modified_date = NOW() WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
-        if (!$stmt) {
-            throw new Exception($this->db->error);
-        }
-        $stmt->bind_param('s' . str_repeat('i', count($ids)), $this->username, ...$ids);
-        if (!$stmt->execute()) {
-            throw new Exception($stmt->error);
-        }
-        $stmt->close();
-    }
-
-    /**
-     * Readable text of a SQL Account COM error, e.g.
-     * "(-2147352567, 'Exception occurred.', (0, None, 'Please select shipper.', None, 0, -2147418113), None)" -> "Please select shipper."
-     */
-    private function getSqlErrorText($reason) {
-        $reason = (string) $reason;
-        if (preg_match("/\(0, [^,]*, '((?:[^'\\\\]|\\\\.)*)'/", $reason, $match)) {
-            return $match[1];
-        }
-        if ($reason === '') {
-            return 'Failed to post';
-        }
-        return $reason;
-    }
-
-    private function ensureConnection() {
-        try {
-            $alive = $this->db && $this->db->ping();
-        } catch (Throwable $e) {
-            $alive = false;
-        }
-
-        if (!$alive) {
-            try { $this->db->close(); } catch (Throwable $e) {}
-            require __DIR__ . '/../db_connect.php';
-            $this->db = $db;
-        }
+        return [
+            'fileName' => $fileName,
+            'content'  => $excelData,
+        ];
     }
 
     private function toDbDateTime($value, $endOfDay = false) {
@@ -889,11 +827,6 @@ class DeliveryOrderService extends BaseService {
         }
         $dateTime = DateTime::createFromFormat('d-m-Y', $value);
         return $dateTime ? $dateTime->format($endOfDay ? 'Y-m-d 23:59:59' : 'Y-m-d 00:00:00') : null;
-    }
-
-    private function formatDate($value) {
-        $dateTime = DateTime::createFromFormat('Y-m-d H:i:s', $value);
-        return $dateTime ? $dateTime->format('Y-m-d') : '';
     }
 
     // Escape a value for the tab-separated Excel export
