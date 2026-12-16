@@ -2,6 +2,7 @@
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
 require_once __DIR__ . '/SqlSetupService.php';
+require_once __DIR__ . '/Api/ApiService.php';
 
 class CustomerService extends BaseService {
 
@@ -241,37 +242,17 @@ class CustomerService extends BaseService {
 
         set_time_limit(400);
         $url = $login['url'] . '/customers';
-        $services = 'PullCustomer';
 
         // A GET has no body - record which company was pulled
-        $company = searchCompanyById($companyId, $this->db);
-        $requests = json_encode(['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], JSON_UNESCAPED_UNICODE);
+        $company  = searchCompanyById($companyId, $this->db);
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->get('PullCustomer', $url, ['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], $login, 300);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
 
-        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'GET', ?, ?, NOW())");
-        $stmtL->bind_param('sss', $services, $url, $requests);
-        $stmtL->execute();
-        $logId = $stmtL->insert_id;
-        $stmtL->close();
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPGET, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 300);
-        // SQL login goes in headers, so it never lands in Api_Log
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'X-SQL-Username: ' . $login['username'],
-            'X-SQL-Password: ' . $login['password'],
-            'X-SQL-Database: ' . $login['database'],
-        ]);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err      = curl_error($ch);
-        curl_close($ch);
-
-        $responseData = json_decode((string) $response, true);
-
-        // The API call can outlive the DB connection - reconnect before writing
-        $this->ensureConnection();
+        $responseData = $response['data'];
+        $httpCode     = $response['httpCode'];
+        $err          = $response['error'];
 
         if ($httpCode !== 200 || ($responseData['status'] ?? '') !== 'success' || empty($responseData['data'])) {
             $result = [
@@ -299,12 +280,9 @@ class CustomerService extends BaseService {
         if (is_array($responseData)) {
             $responseToLog = json_encode(['status' => $result['status']] + $responseData, JSON_UNESCAPED_UNICODE);
         } else {
-            $responseToLog = (string) $response;
+            $responseToLog = (string) $response['raw'];
         }
-        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
-        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
-        $stmtU->execute();
-        $stmtU->close();
+        $api->updateLog($response['logId'], $responseToLog, $httpCode, $err);
 
         return $result;
     }
@@ -365,20 +343,6 @@ class CustomerService extends BaseService {
         }
 
         return ['added' => $added, 'updated' => $updated];
-    }
-
-    private function ensureConnection() {
-        try {
-            $alive = $this->db && $this->db->ping();
-        } catch (Throwable $e) {
-            $alive = false;
-        }
-
-        if (!$alive) {
-            try { $this->db->close(); } catch (Throwable $e) {}
-            require __DIR__ . '/../db_connect.php';
-            $this->db = $db;
-        }
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {

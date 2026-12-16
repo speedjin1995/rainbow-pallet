@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/BaseService.php';
+require_once __DIR__ . '/../BaseService.php';
 
 /**
  * Calls the SQL Connector API and keeps the Api_Log trail of every request:
@@ -9,30 +9,54 @@ class ApiService extends BaseService {
 
     /**
      * Log the request to Api_Log and POST it as JSON to the SQL Connector API.
-     * The SQL login goes in headers, so it never lands in Api_Log with the request body.
+     * Returns what send() returns.
+     */
+    public function post($serviceName, $url, $records, $login) {
+        $request = json_encode($records, JSON_UNESCAPED_UNICODE);
+        return $this->send('POST', $serviceName, $url, $request, $login, $request);
+    }
+
+    /**
+     * Log the request to Api_Log and GET from the SQL Connector API.
+     * A GET has no body, so $logRequest (e.g. which company was pulled) is what Api_Log records as the request.
+     * Returns what send() returns.
+     */
+    public function get($serviceName, $url, $logRequest, $login, $timeout = 0) {
+        return $this->send('GET', $serviceName, $url, json_encode($logRequest, JSON_UNESCAPED_UNICODE), $login, null, $timeout);
+    }
+
+    /**
+     * Insert the request into Api_Log, call the API and reconnect the DB if the call outlived it.
+     * The SQL login goes in headers, so it never lands in Api_Log with the request.
      * Returns the Api_Log id, HTTP code, curl error, raw response and decoded response.
      */
-    public function post($serviceName, $url, $records, $login, $jsonFlags = 0) {
-        $request = json_encode($records, $jsonFlags);
-
+    private function send($method, $serviceName, $url, $logRequest, $login, $body = null, $timeout = 0) {
         // Insert request into Api_Log
-        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'POST', ?, ?, NOW())");
-        $stmtL->bind_param('sss', $serviceName, $url, $request);
+        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, ?, ?, ?, NOW())");
+        $stmtL->bind_param('ssss', $serviceName, $method, $url, $logRequest);
         $stmtL->execute();
         $logId = $stmtL->insert_id;
         $stmtL->close();
 
         // Send to API
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $request);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json',
+        $headers = [
             'X-SQL-Username: ' . $login['username'],
             'X-SQL-Password: ' . $login['password'],
             'X-SQL-Database: ' . $login['database'],
-        ]);
-        curl_setopt($ch, CURLOPT_POST, true);
+        ];
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        if ($method === 'POST') {
+            array_unshift($headers, 'Content-Type: application/json');
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        } else {
+            curl_setopt($ch, CURLOPT_HTTPGET, true);
+        }
+        if ($timeout > 0) {
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+        }
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error    = curl_error($ch);
@@ -46,12 +70,12 @@ class ApiService extends BaseService {
             'httpCode' => $httpCode,
             'error'    => $error,
             'raw'      => $response,
-            'data'     => json_decode($response, true),
+            'data'     => json_decode((string) $response, true),
         ];
     }
 
     /**
-     * The DB connection, reconnected by post() if the API call outlived it
+     * The DB connection, reconnected by post() / get() if the API call outlived it
      */
     public function getConnection() {
         return $this->db;
@@ -60,8 +84,9 @@ class ApiService extends BaseService {
     /**
      * Result of a batch post. The API answers success for the batch even when SQL rejects
      * a record, so each result is checked; $numberKey names the document number in a result (e.g. do_number).
+     * $sentCount = records sent: the API silently skips entries it cannot read, so fewer results is a failure.
      */
-    public function checkResults($response, $numberKey, $failMessage) {
+    public function checkResults($response, $numberKey, $failMessage, $sentCount) {
         $data = $response['data'];
 
         if ($response['httpCode'] === 200 && isset($data['status']) && $data['status'] === 'success') {
@@ -70,6 +95,9 @@ class ApiService extends BaseService {
                 if (($item['status'] ?? '') !== 'success') {
                     $errors[] = htmlspecialchars(($item[$numberKey] ?? '-') . ': ' . $this->getSqlErrorText($item['reason'] ?? ''));
                 }
+            }
+            if (count((array) ($data['results'] ?? [])) < $sentCount) {
+                $errors[] = 'Some records were not posted';
             }
 
             if (empty($errors)) {
@@ -93,10 +121,25 @@ class ApiService extends BaseService {
     }
 
     /**
-     * Update the request's Api_Log record with the response
+     * Update the request's Api_Log record with the result.
+     * $response is what post() returned; when the batch failed its raw details are kept in the log only.
      */
-    public function logResponse($logId, $result, $httpCode, $error) {
-        $responseToLog = json_encode($result);
+    public function logResponse($logId, $result, $response) {
+        $toLog = $result;
+        if (!isset($result['posted'])) {
+            $toLog += [
+                'http_code' => $response['httpCode'],
+                'error'     => $response['error'],
+                'response'  => $response['raw'],
+            ];
+        }
+        $this->updateLog($logId, json_encode($toLog), $response['httpCode'], $response['error']);
+    }
+
+    /**
+     * Write the response text, HTTP code and error into the request's Api_Log record
+     */
+    public function updateLog($logId, $responseToLog, $httpCode, $error) {
         $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
         $stmtU->bind_param('sisi', $responseToLog, $httpCode, $error, $logId);
         $stmtU->execute();
@@ -127,7 +170,7 @@ class ApiService extends BaseService {
 
         if (!$alive) {
             try { $this->db->close(); } catch (Throwable $e) {}
-            require __DIR__ . '/../db_connect.php';
+            require __DIR__ . '/../../db_connect.php';
             $this->db = $db;
         }
     }

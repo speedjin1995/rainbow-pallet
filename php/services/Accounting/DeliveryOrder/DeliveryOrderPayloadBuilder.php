@@ -1,10 +1,11 @@
 <?php
+require_once __DIR__ . '/../SqlPayloadBuilder.php';
+
 /**
  * Builds SQL Connector delivery orders: [{DO_NUMBER, items: [...]}], one DO per delivery_no.
  * The API takes the DO header (customer, date, shipper) from the first item.
  */
-class DeliveryOrderPayloadBuilder {
-    const UOM = 'MT';
+class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
 
     /**
      * Weighings as DOs: one item per weighing, QTY = nett weight in MT
@@ -27,14 +28,6 @@ class DeliveryOrderPayloadBuilder {
             $this->addItem($orders, $row, $this->sawnTimberDescription($row), (float) $row['tons'], 4, $row['transaction_date'] ?: $row['record_date']);
         }
         return array_values($orders);
-    }
-
-    /**
-     * DOCDATE format of a DB datetime (Y-m-d H:i:s -> Y-m-d), '' when not a datetime
-     */
-    public static function formatDocDate($value) {
-        $dateTime = DateTime::createFromFormat('Y-m-d H:i:s', $value);
-        return $dateTime ? $dateTime->format('Y-m-d') : '';
     }
 
     /**

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/BaseController.php';
-require_once __DIR__ . '/../services/DeliveryOrderService.php';
+require_once __DIR__ . '/../services/Accounting/DeliveryOrder/DeliveryOrderService.php';
 
 class DeliveryOrderController extends BaseController {
     protected $table = 'Weight';
