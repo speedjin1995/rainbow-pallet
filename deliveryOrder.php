@@ -920,6 +920,55 @@ if ($canEditSawnTimber) {
         });
 
         filterDropdownByTransactionStatus('#productSearch', 'allProductOptions', 'Sales');
+
+        // Customer and product filters follow the selected company
+        $('#companySearch').on('change', loadSalesSearchLists);
+        loadSalesSearchLists();
+    }
+
+    function loadSalesSearchLists() {
+        loadCompanyLists('#companySearch', function (lists) {
+            var salesProducts = $.grep(lists.products, function (item) {
+                return item.is_sales === 'Y';
+            });
+            fillSearchOptions($('#customerNoSearch'), lists.customers, '', 'customer_code');
+            fillSearchOptions($('#productSearch'), salesProducts, '', 'product_code');
+            $('#customerNoSearch, #productSearch').val('-').trigger('change');
+        });
+    }
+
+    function loadCompanyLists(companySelector, onLoaded) {
+        var companyId = $(companySelector).val();
+        if (!companyId) {
+            return;
+        }
+
+        $.post('php/modules/weighing/index.php', { action: 'companyLists', company: companyId }, function (data) {
+            var obj = JSON.parse(data);
+            // Ignore a late reply for a company that is no longer selected
+            if ($(companySelector).val() !== companyId) {
+                return;
+            }
+            if (obj.status === 'success') {
+                onLoaded(obj.data);
+            } else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function () {
+            toastr["error"]("Something went wrong", "Failed:");
+        });
+    }
+
+    // Replace a search dropdown's options (or an optgroup's), keeping its "-" placeholder
+    function fillSearchOptions($target, items, valuePrefix, codeField) {
+        $target.find('option').filter(function () {
+            return this.value !== '-' && this.value !== '';
+        }).remove();
+        $.each(items, function (i, item) {
+            $target.append($('<option>').val(valuePrefix + item[codeField]).text(item.name));
+        });
+        // Select2 caches an optgroup's children under this id; drop it so the new ones are shown
+        $target.filter('optgroup').removeAttr('data-select2-id');
     }
 
     // Filter dropdown options based on transaction status
@@ -1502,7 +1551,20 @@ if ($canEditSawnTimber) {
     var sawnTimberTable = null; // DO (Sawn Timber) DataTable, created the first time the tab is opened
 
     // Search bar, list, expandable rows, Export Excel and Post to SQL of the DO (Sawn Timber) tab
+    function loadSawnTimberSearchLists() {
+        loadCompanyLists('#stCompanySearch', function (lists) {
+            var $groups = $('#stCustomerSupplierSearch optgroup');
+            fillSearchOptions($groups.eq(0), lists.customers, 'customer:', 'customer_code');
+            fillSearchOptions($groups.eq(1), lists.suppliers, 'supplier:', 'supplier_code');
+            $('#stCustomerSupplierSearch').val('').trigger('change');
+        });
+    }
+
     function initSawnTimberTab() {
+        // Customer / supplier filter follows the selected company
+        $('#stCompanySearch').on('change', loadSawnTimberSearchLists);
+        loadSawnTimberSearchLists();
+
         const today = new Date();
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);

@@ -391,6 +391,10 @@ require_once "components/sawnTimberModal/data.php";
             }
         });
 
+        // Customer / supplier filter follows the selected company
+        $('#companySearch').on('change', loadCustomerSupplierSearch);
+        loadCustomerSupplierSearch();
+
         // Initial load
         renderTable();
 
@@ -447,6 +451,41 @@ require_once "components/sawnTimberModal/data.php";
             window.location = 'php/modules/sawnTimber/index.php?action=export&' + params;
         });
     });
+
+    function loadCustomerSupplierSearch() {
+        var companyId = $('#companySearch').val();
+        if (!companyId) {
+            return;
+        }
+
+        $.post('php/modules/weighing/index.php', { action: 'companyLists', company: companyId }, function (data) {
+            var obj = JSON.parse(data);
+            // Ignore a late reply for a company that is no longer selected
+            if ($('#companySearch').val() !== companyId) {
+                return;
+            }
+            if (obj.status !== 'success') {
+                toastr.error(obj.message);
+                return;
+            }
+
+            var $groups = $('#customerSupplierSearch optgroup');
+            fillPartyOptions($groups.eq(0), obj.data.customers, 'customer:', 'customer_code');
+            fillPartyOptions($groups.eq(1), obj.data.suppliers, 'supplier:', 'supplier_code');
+            $('#customerSupplierSearch').val('').trigger('change');
+        }).fail(function () {
+            toastr.error('Something went wrong');
+        });
+    }
+
+    function fillPartyOptions($group, items, valuePrefix, codeField) {
+        $group.empty();
+        $.each(items, function (i, item) {
+            $group.append($('<option>').val(valuePrefix + item[codeField]).text(item.name));
+        });
+        // Select2 caches an optgroup's children under this id; drop it so the new ones are shown
+        $group.removeAttr('data-select2-id');
+    }
 
     function renderTable() {
         var fromDateI = $('#fromDateSearch').val();
