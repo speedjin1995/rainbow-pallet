@@ -2,6 +2,7 @@
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
 require_once __DIR__ . '/ItemService.php';
+require_once __DIR__ . '/SqlSetupService.php';
 
 class DeliveryOrderService extends BaseService {
     const MODULE = 'Delivery Order';
@@ -323,12 +324,6 @@ class DeliveryOrderService extends BaseService {
      * other   = all unsynced weighings matching the filters
      */
     public function post($post) {
-        $config     = $this->getSqlConfig();
-        $companyKey = $_SESSION['company'] ?? null;
-        if (!$companyKey || !isset($config[$companyKey])) {
-            throw new Exception('Invalid company session');
-        }
-
         $type = $post['type'] ?? '';
         if ($type === 'MULTI') {
             $rows = [];
@@ -347,39 +342,83 @@ class DeliveryOrderService extends BaseService {
             );
         }
 
+        // A group (MULTI) can still hold weighings already posted to SQL - never post them twice
+        $rows = array_values(array_filter($rows, function ($row) {
+            return $row['synced'] !== 'Y';
+        }));
+
         if (empty($rows)) {
             throw new Exception('No record founds');
         }
 
-        $records = [];
-        foreach ($rows as $row) {
-            $qty       = (float) $row['nett_weight1'] / 1000;
-            $unitPrice = $row['unit_price'] ?? 0;
-            $plantCode = $row['plant_code'];
+        // Each company has its own SQL login (Companies > SQL Configuration), so one post goes to one company
+        $companyIds = array_unique(array_column($rows, 'company_id'));
+        if (count($companyIds) > 1) {
+            throw new Exception('Please select one company to post');
+        }
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin(reset($companyIds));
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('DeliveryOrder SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
 
-            $records[] = [
-                'DOCREF2'      => $row['transaction_id'],
+        $records = $this->buildDeliveryOrders($rows);
+
+        // Weighing ids behind each DO, to mark the posted ones as synced
+        $idsByDo = [];
+        foreach ($rows as $row) {
+            $idsByDo[trim((string) $row['delivery_no'])][] = intval($row['id']);
+        }
+
+        return $this->sendToApi($login['url'] . '/delivery_order', $records, $login, $idsByDo);
+    }
+
+    /**
+     * Weighings as SQL Connector DOs: [{DO_NUMBER, items: [...]}], one DO per delivery_no.
+     * The API takes the DO header (customer, date, shipper) from the first item.
+     */
+    private function buildDeliveryOrders($rows) {
+        $orders = [];
+        foreach ($rows as $row) {
+            $doNumber = trim((string) ($row['delivery_no'] ?? ''));
+            if ($doNumber === '') {
+                throw new Exception($row['transaction_id'] . ': no DO number');
+            }
+
+            $customerCode = $row['customer_code'] ?? '';
+            if (isset($orders[$doNumber]) && $orders[$doNumber]['items'][0]['CODE'] !== $customerCode) {
+                throw new Exception($doNumber . ': used by more than one customer');
+            }
+
+            $plantCode = $row['plant_code'];
+            $orders[$doNumber]['DO_NUMBER'] = $doNumber;
+            $orders[$doNumber]['items'][] = [
                 'DOCDATE'      => $this->formatDate($row['transaction_date']),
-                'DESCRIPTION2' => $row['lorry_plate_no1'],
-                'CODE'         => $row['customer_code'] ?? '',
+                'CODE'         => $customerCode,
                 'COMPANYNAME'  => $row['customer_name'],
-                'ITEMCODE'     => $row['product_code'],
-                'DESCRIPTION'  => $row['product_name'],
-                'REMARK2'      => $row['destination'] ?? '-',
-                'SHIPPER'      => $row['transporter_code'] ?? '',
-                'DOCREF1'      => '',
-                'DOCNOEX'      => '',
-                'REMARK1'      => $row['delivery_no'],
-                'QTY'          => round($qty, 2),
-                'UOM'          => 'MT',
                 'PROJECT'      => $plantCode,
+                'DOCREF1'      => '',
+                'DOCREF2'      => $row['transaction_id'],
+                'DOCNOEX'      => '',
+                'SHIPPER'      => $row['transporter_code'] ?? '',
+                'ITEMCODE'     => $row['product_code'],
+                'UOM'          => 'MT',
+                'QTY'          => round((float) $row['nett_weight1'] / 1000, 2),
+                'UNITPRICE'    => round((float) ($row['unit_price'] ?? 0), 2),
+                'DESCRIPTION2' => $row['lorry_plate_no1'],
+                'REMARK1'      => $doNumber,
+                'REMARK2'      => $row['destination'] ?? '-',
                 'LOCATION'     => $plantCode,
-                'UNITPRICE'    => round($unitPrice, 2),
-                'AMOUNT'       => round($qty * (float) $unitPrice, 2),
             ];
         }
 
-        return $this->sendToApi(rtrim($config[$companyKey], '/') . '/delivery_order', $records);
+        return array_values($orders);
     }
 
     /**
@@ -705,13 +744,13 @@ class DeliveryOrderService extends BaseService {
     /**
      * Log the request to Api_Log, post it to the SQL API and log the response
      */
-    private function sendToApi($url, $records) {
+    private function sendToApi($url, $records, $login, $idsByDo) {
         $services = 'PostDeliveryOrder';
         $requests = json_encode($records);
 
         // Insert request into Api_Log
-        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, request) VALUES (?, ?)");
-        $stmtL->bind_param('ss', $services, $requests);
+        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'POST', ?, ?, NOW())");
+        $stmtL->bind_param('sss', $services, $url, $requests);
         $stmtL->execute();
         $logId = $stmtL->insert_id;
         $stmtL->close();
@@ -720,27 +759,44 @@ class DeliveryOrderService extends BaseService {
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $requests);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        // SQL login goes in headers, so it never lands in Api_Log with the request body
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'X-SQL-Username: ' . $login['username'],
+            'X-SQL-Password: ' . $login['password'],
+            'X-SQL-Database: ' . $login['database'],
+        ]);
         curl_setopt($ch, CURLOPT_POST, true);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err      = curl_error($ch);
         curl_close($ch);
 
         // Decode API response (JSON string to array)
         $responseData = json_decode($response, true);
 
         if ($httpCode === 200 && isset($responseData['status']) && $responseData['status'] === 'success') {
-            // Update weight table
-            /*$stmtUpdateWeight = $db->prepare("UPDATE Weight SET synced = 'Y' WHERE transaction_id = ?");
-            $stmtUpdateWeight->bind_param('s', $docref2);
-            $stmtUpdateWeight->execute();
-            $stmtUpdateWeight->close();*/
+            // The API answers success for the batch even when SQL rejects a record - check each one
+            $errors = [];
+            foreach ((array) ($responseData['results'] ?? []) as $item) {
+                if (($item['status'] ?? '') !== 'success') {
+                    $errors[] = htmlspecialchars(($item['do_number'] ?? '-') . ': ' . $this->getSqlErrorText($item['reason'] ?? ''));
+                }
+            }
 
-            $result = [
-                'status'  => 'success',
-                'message' => 'Post Successfully',
-                'posted'  => $responseData['results'],
-            ];
+            if (empty($errors)) {
+                $result = [
+                    'status'  => 'success',
+                    'message' => 'Post Successfully',
+                    'posted'  => $responseData['results'],
+                ];
+            } else {
+                $result = [
+                    'status'  => 'failed',
+                    'message' => count($errors) . ' record(s) failed to post:<br>' . implode('<br>', $errors),
+                    'posted'  => $responseData['results'],
+                ];
+            }
         } else {
             $result = [
                 'status'  => 'failed',
@@ -751,14 +807,61 @@ class DeliveryOrderService extends BaseService {
         // The API call can outlive the DB connection - reconnect before logging the response
         $this->ensureConnection();
 
+        // Mark the weighings of every DO that SQL accepted, even when others in the batch failed
+        $postedIds = [];
+        foreach ((array) ($result['posted'] ?? []) as $item) {
+            if (($item['status'] ?? '') === 'success') {
+                $postedIds = array_merge($postedIds, $idsByDo[$item['do_number'] ?? ''] ?? []);
+            }
+        }
+
+        try {
+            $this->markSynced($postedIds);
+        } catch (Exception $e) {
+            error_log('DeliveryOrder mark synced (ids ' . implode(',', $postedIds) . '): ' . $e->getMessage());
+            $result['status']   = 'failed';
+            $result['message'] .= '<br>Posted to SQL but not marked as synced. Do not post again, please contact support.';
+        }
+
         // Update the same Api_Log record with the response
         $responseToLog = json_encode($result);
-        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ? WHERE id = ?");
-        $stmtU->bind_param('si', $responseToLog, $logId);
+        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
+        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
         $stmtU->execute();
         $stmtU->close();
 
         return $result;
+    }
+
+    private function markSynced($ids) {
+        if (empty($ids)) {
+            return;
+        }
+
+        $stmt = $this->db->prepare("UPDATE Weight SET synced = 'Y', modified_by = ?, modified_date = NOW() WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('s' . str_repeat('i', count($ids)), $this->username, ...$ids);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $stmt->close();
+    }
+
+    /**
+     * Readable text of a SQL Account COM error, e.g.
+     * "(-2147352567, 'Exception occurred.', (0, None, 'Please select shipper.', None, 0, -2147418113), None)" -> "Please select shipper."
+     */
+    private function getSqlErrorText($reason) {
+        $reason = (string) $reason;
+        if (preg_match("/\(0, [^,]*, '((?:[^'\\\\]|\\\\.)*)'/", $reason, $match)) {
+            return $match[1];
+        }
+        if ($reason === '') {
+            return 'Failed to post';
+        }
+        return $reason;
     }
 
     private function ensureConnection() {
@@ -773,11 +876,6 @@ class DeliveryOrderService extends BaseService {
             require __DIR__ . '/../db_connect.php';
             $this->db = $db;
         }
-    }
-
-    private function getSqlConfig() {
-        $path = dirname(__DIR__) . '/sql_config.php';
-        return file_exists($path) ? include($path) : [];
     }
 
     private function toDbDateTime($value) {

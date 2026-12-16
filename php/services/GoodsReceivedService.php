@@ -2,6 +2,7 @@
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
 require_once __DIR__ . '/ItemService.php';
+require_once __DIR__ . '/SqlSetupService.php';
 
 class GoodsReceivedService extends BaseService {
     const MODULE = 'Goods Received';
@@ -170,12 +171,6 @@ class GoodsReceivedService extends BaseService {
      * other = all unsynced weighings matching the filters
      */
     public function post($post) {
-        $config = $this->getSqlConfig();
-        $companyKey = $_SESSION['company'] ?? null;
-        if (!$companyKey || !isset($config[$companyKey])) {
-            throw new Exception('Invalid company session');
-        }
-
         $type = $post['type'] ?? '';
         if ($type === 'MULTI') {
             $rows = [];
@@ -199,13 +194,46 @@ class GoodsReceivedService extends BaseService {
             throw new Exception('No record founds');
         }
 
-        $records = [];
+        // Each company has its own SQL login (Companies > SQL Configuration), so one post goes to one company
+        $companyIds = array_unique(array_column($rows, 'company_id'));
+        if (count($companyIds) > 1) {
+            throw new Exception('Please select one company to post');
+        }
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin(reset($companyIds));
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('GoodsReceived SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        // SQL Account makes a GR by converting a PO, so every weighing needs one
+        $missingPo = [];
+        foreach ($rows as $row) {
+            if (trim((string) ($row['purchase_order'] ?? '')) === '') {
+                $missingPo[] = $row['transaction_id'];
+            }
+        }
+        if (!empty($missingPo)) {
+            throw new Exception('Please fill in the P/O No first: ' . htmlspecialchars(implode(', ', $missingPo)));
+        }
+
+        // The API takes one entry per PO: [{"PO_NUMBER": "...", "items": [...]}]
+        $poGroups = [];
         foreach ($rows as $row) {
             $qty = (float) $row['nett_weight1'] / 1000;
             $unitPrice = $row['unit_price'] ?? 0;
             $plantCode = $row['plant_code'];
+            $poNumber = trim($row['purchase_order']);
 
-            $records[] = [
+            if (!isset($poGroups[$poNumber])) {
+                $poGroups[$poNumber] = ['PO_NUMBER' => $poNumber, 'items' => []];
+            }
+            $poGroups[$poNumber]['items'][] = [
                 'DOCREF2'      => $row['transaction_id'],
                 'DOCDATE'      => $this->formatDate($row['transaction_date']),
                 'DESCRIPTION2' => $row['lorry_plate_no1'],
@@ -216,7 +244,7 @@ class GoodsReceivedService extends BaseService {
                 'REMARK2'      => $row['destination'] ?? '-',
                 'SHIPPER'      => $row['transporter_code'] ?? '',
                 'DOCREF1'      => '',
-                'DOCNOEX'      => $row['purchase_order'],
+                'DOCNOEX'      => $poNumber,
                 'REMARK1'      => $row['delivery_no'],
                 'QTY'          => round($qty, 2),
                 'UOM'          => 'MT',
@@ -227,7 +255,7 @@ class GoodsReceivedService extends BaseService {
             ];
         }
 
-        return $this->sendToApi(rtrim($config[$companyKey], '/') . '/goods_receive', $records);
+        return $this->sendToApi($login['url'] . '/goods_receive', array_values($poGroups), $login);
     }
 
     /**
@@ -450,7 +478,7 @@ class GoodsReceivedService extends BaseService {
         if (empty($this->fetchAll("SELECT 1 FROM Supplier WHERE supplier_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['supplier_code'], $group['company_id']]))) {
             $issues[] = 'supplier';
         }
-        if (empty($this->fetchAll("SELECT 1 FROM Raw_Mat WHERE raw_mat_code = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 's', [$group['raw_mat_code']]))) {
+        if (empty($this->fetchAll("SELECT 1 FROM Product WHERE product_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['raw_mat_code'], $group['company_id']]))) {
             $issues[] = 'item';
         }
         if ($missingPrice) {
@@ -485,13 +513,13 @@ class GoodsReceivedService extends BaseService {
     /**
      * Log the request to Api_Log, post it to the SQL API and log the response
      */
-    private function sendToApi($url, $records) {
+    private function sendToApi($url, $records, $login) {
         $services    = 'PostGoodReceived';
         $jsonPayload = json_encode($records, JSON_UNESCAPED_UNICODE);
 
         // Insert request into Api_Log
-        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, request) VALUES (?, ?)");
-        $stmtL->bind_param('ss', $services, $jsonPayload);
+        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'POST', ?, ?, NOW())");
+        $stmtL->bind_param('sss', $services, $url, $jsonPayload);
         $stmtL->execute();
         $logId = $stmtL->insert_id;
         $stmtL->close();
@@ -500,7 +528,13 @@ class GoodsReceivedService extends BaseService {
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        // SQL login goes in headers, so it never lands in Api_Log with the request body
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/json',
+            'X-SQL-Username: ' . $login['username'],
+            'X-SQL-Password: ' . $login['password'],
+            'X-SQL-Database: ' . $login['database'],
+        ]);
         curl_setopt($ch, CURLOPT_POST, true);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -518,11 +552,31 @@ class GoodsReceivedService extends BaseService {
                 $stmtUpdateWeight->close();
             }*/
 
-            $result = [
-                'status'  => 'success',
-                'message' => 'Post Successfully',
-                'posted'  => $apiResponse['results'],
-            ];
+            // The API answers success for the batch even when SQL rejects a PO - check each one
+            $errors = [];
+            foreach ((array) ($apiResponse['results'] ?? []) as $item) {
+                if (($item['status'] ?? '') !== 'success') {
+                    $errors[] = htmlspecialchars(($item['po_number'] ?? '-') . ': ' . $this->getSqlErrorText($item['reason'] ?? ''));
+                }
+            }
+            // The API silently skips entries it cannot read, so fewer results than POs sent is a failure
+            if (count((array) ($apiResponse['results'] ?? [])) < count($records)) {
+                $errors[] = 'Some P/O were not posted';
+            }
+
+            if (empty($errors)) {
+                $result = [
+                    'status'  => 'success',
+                    'message' => 'Post Successfully',
+                    'posted'  => $apiResponse['results'],
+                ];
+            } else {
+                $result = [
+                    'status'  => 'failed',
+                    'message' => count($errors) . ' record(s) failed to post:<br>' . implode('<br>', $errors),
+                    'posted'  => $apiResponse['results'],
+                ];
+            }
             $responseToLog = json_encode($result);
         } else {
             $result = [
@@ -541,12 +595,27 @@ class GoodsReceivedService extends BaseService {
         $this->ensureConnection();
 
         // Update the same Api_Log record with the response
-        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ? WHERE id = ?");
-        $stmtU->bind_param('si', $responseToLog, $logId);
+        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
+        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
         $stmtU->execute();
         $stmtU->close();
 
         return $result;
+    }
+
+    /**
+     * Readable text of a SQL Account COM error, e.g.
+     * "(-2147352567, 'Exception occurred.', (0, None, 'Please select shipper.', None, 0, -2147418113), None)" -> "Please select shipper."
+     */
+    private function getSqlErrorText($reason) {
+        $reason = (string) $reason;
+        if (preg_match("/\(0, [^,]*, '((?:[^'\\\\]|\\\\.)*)'/", $reason, $match)) {
+            return $match[1];
+        }
+        if ($reason === '') {
+            return 'Failed to post';
+        }
+        return $reason;
     }
 
     private function ensureConnection() {
@@ -561,11 +630,6 @@ class GoodsReceivedService extends BaseService {
             require __DIR__ . '/../db_connect.php';
             $this->db = $db;
         }
-    }
-
-    private function getSqlConfig() {
-        $path = dirname(__DIR__) . '/sql_config.php';
-        return file_exists($path) ? include($path) : [];
     }
 
     private function toDbDateTime($value) {
