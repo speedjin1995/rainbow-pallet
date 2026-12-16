@@ -397,24 +397,29 @@ class DeliveryOrderService extends BaseService {
             }
 
             $plantCode = $row['plant_code'];
+            $qty       = (float) $row['nett_weight1'] / 1000;
+            $unitPrice = (float) ($row['unit_price'] ?? 0);
             $orders[$doNumber]['DO_NUMBER'] = $doNumber;
             $orders[$doNumber]['items'][] = [
+                'DOCREF2'      => $row['transaction_id'],
                 'DOCDATE'      => $this->formatDate($row['transaction_date']),
+                'DESCRIPTION2' => $row['lorry_plate_no1'],
                 'CODE'         => $customerCode,
                 'COMPANYNAME'  => $row['customer_name'],
-                'PROJECT'      => $plantCode,
-                'DOCREF1'      => '',
-                'DOCREF2'      => $row['transaction_id'],
-                'DOCNOEX'      => '',
-                'SHIPPER'      => $row['transporter_code'] ?? '',
                 'ITEMCODE'     => $row['product_code'],
-                'UOM'          => 'MT',
-                'QTY'          => round((float) $row['nett_weight1'] / 1000, 2),
-                'UNITPRICE'    => round((float) ($row['unit_price'] ?? 0), 2),
-                'DESCRIPTION2' => $row['lorry_plate_no1'],
-                'REMARK1'      => $doNumber,
+                'DESCRIPTION'  => $row['product_name'],
                 'REMARK2'      => $row['destination'] ?? '-',
+                'SHIPPER'      => $row['transporter_code'] ?? '',
+                'DOCREF1'      => '',
+                'DOCNOEX'      => trim((string) ($row['purchase_order'] ?? '')),
+                'REMARK1'      => $doNumber,
+                'QTY'          => round($qty, 2),
+                'UOM'          => 'MT',
+                'PROJECT'      => $plantCode,
                 'LOCATION'     => $plantCode,
+                'UNITPRICE'    => round($unitPrice, 2),
+                'AMOUNT'       => round($qty * $unitPrice, 2),
+                'SO_NUMBER'    => '',
             ];
         }
 
