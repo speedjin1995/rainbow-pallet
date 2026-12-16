@@ -113,5 +113,39 @@ class CustomerController extends BaseController {
             $this->success('Added Successfully!!');
         }
     }
+
+    public function handlePull() {
+        if (!hasModulePermission('Master Data', 'Customer', ['pull_from_sql'])) {
+            $this->failed('You do not have permission to pull from SQL');
+        }
+
+        // Same company rule as upload - never trust the frontend value for restricted users
+        if (hasModulePermission('Master Data', 'Customer', ['view_all_companies'])) {
+            $companyId = intval($this->getPost('company', 0));
+        } else {
+            $companyId = isset($_SESSION['company_id']) ? intval($_SESSION['company_id']) : 0;
+        }
+
+        if ($companyId <= 0) {
+            $this->failed('Please select a company');
+        }
+
+        $company = searchCompanyById($companyId, $this->db);
+        if (empty($company) || $company['status'] != '0') {
+            $this->failed('Company not found');
+        }
+
+        try {
+            $result = $this->service->pullFromSql($companyId);
+        } catch (Exception $e) {
+            $this->failed($e->getMessage());
+        }
+
+        if ($result['status'] === 'success') {
+            $this->success($result['message']);
+        } else {
+            $this->failed($result['message']);
+        }
+    }
 }
 ?>

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
+require_once __DIR__ . '/SqlSetupService.php';
 
 class CustomerService extends BaseService {
 
@@ -217,6 +218,161 @@ class CustomerService extends BaseService {
         $stmt->close();
 
         return ['customer_code' => $customerCode, 'name' => $customerName];
+    }
+
+    /**
+     * Pull customers of the company from SQL Account (GET {url}/customers) and add or update them by customer code.
+     * Logged to Api_Log as PullCustomer.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    public function pullFromSql($companyId) {
+        $companyId = (int) $companyId;
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Customer SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        set_time_limit(400);
+        $url = $login['url'] . '/customers';
+        $services = 'PullCustomer';
+
+        // A GET has no body - record which company was pulled
+        $company = searchCompanyById($companyId, $this->db);
+        $requests = json_encode(['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], JSON_UNESCAPED_UNICODE);
+
+        $stmtL = $this->db->prepare("INSERT INTO Api_Log (services, method, url, request, request_datetime) VALUES (?, 'GET', ?, ?, NOW())");
+        $stmtL->bind_param('sss', $services, $url, $requests);
+        $stmtL->execute();
+        $logId = $stmtL->insert_id;
+        $stmtL->close();
+
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPGET, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+        // SQL login goes in headers, so it never lands in Api_Log
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'X-SQL-Username: ' . $login['username'],
+            'X-SQL-Password: ' . $login['password'],
+            'X-SQL-Database: ' . $login['database'],
+        ]);
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err      = curl_error($ch);
+        curl_close($ch);
+
+        $responseData = json_decode((string) $response, true);
+
+        // The API call can outlive the DB connection - reconnect before writing
+        $this->ensureConnection();
+
+        if ($httpCode !== 200 || ($responseData['status'] ?? '') !== 'success' || empty($responseData['data'])) {
+            $result = [
+                'status'  => 'failed',
+                'message' => $responseData['message'] ?? ($err !== '' ? 'Failed to connect to SQL' : 'No customers received from SQL'),
+            ];
+        } else {
+            try {
+                $this->db->begin_transaction();
+                $counts = $this->upsertSqlCustomers($responseData['data'], $companyId);
+                $this->db->commit();
+                $result = [
+                    'status'  => 'success',
+                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated']) . ' customers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated)',
+                ];
+            } catch (Exception $e) {
+                $this->db->rollback();
+                error_log('Customer pull from SQL: ' . $e->getMessage());
+                $result = ['status' => 'failed', 'message' => 'Failed to save customers'];
+            }
+        }
+
+        $responseToLog = json_encode($result);
+        $stmtU = $this->db->prepare("UPDATE Api_Log SET response = ?, status_code = ?, error_message = ?, response_datetime = NOW() WHERE id = ?");
+        $stmtU->bind_param('sisi', $responseToLog, $httpCode, $err, $logId);
+        $stmtU->execute();
+        $stmtU->close();
+
+        return $result;
+    }
+
+    /**
+     * Add or update SQL Account customers in the company. SQL returns one row per branch, billing branch first - the first row per code is used.
+     * @return array ['added' => n, 'updated' => n]
+     */
+    private function upsertSqlCustomers($rows, $companyId) {
+        $added = 0;
+        $updated = 0;
+        $seen = [];
+
+        foreach ($rows as $row) {
+            $code = trim((string) ($row['CODE'] ?? ''));
+            if ($code === '' || isset($seen[$code])) {
+                continue;
+            }
+            $seen[$code] = true;
+
+            $name    = trim((string) ($row['COMPANYNAME'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $addr1   = (string) ($row['ADDRESS1'] ?? '');
+            $addr2   = (string) ($row['ADDRESS2'] ?? '');
+            $addr3   = (string) ($row['ADDRESS3'] ?? '');
+            $phone   = (string) ($row['PHONE1'] ?? '');
+            $fax     = (string) ($row['FAX1'] ?? '');
+            $contact = (string) ($row['ATTENTION'] ?? '');
+
+            $stmt = $this->db->prepare("SELECT id, name FROM Customer WHERE customer_code=? AND company=? AND status='0'");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('si', $code, $companyId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $existing = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if ($existing) {
+                $stmt = $this->db->prepare("UPDATE Customer SET name=?, address_line_1=?, address_line_2=?, address_line_3=?, phone_no=?, fax_no=?, contact_name=?, is_manual='N', modified_by=? WHERE id=?");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('ssssssssi', $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $existing['id']);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+
+                if ($existing['name'] !== $name) {
+                    $this->updateMasterDataNameValue($existing['name'], $name, 'Customer', $companyId);
+                }
+                $updated++;
+            } else {
+                $stmt = $this->db->prepare("INSERT INTO Customer (company, customer_code, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, contact_name, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('issssssssss', $companyId, $code, $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $this->username);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+                $added++;
+            }
+        }
+
+        return ['added' => $added, 'updated' => $updated];
+    }
+
+    private function ensureConnection() {
+        try {
+            $alive = $this->db && $this->db->ping();
+        } catch (Throwable $e) {
+            $alive = false;
+        }
+
+        if (!$alive) {
+            try { $this->db->close(); } catch (Throwable $e) {}
+            require __DIR__ . '/../db_connect.php';
+            $this->db = $db;
+        }
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {

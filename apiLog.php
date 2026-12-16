@@ -82,6 +82,7 @@ if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
                                                             <option value="" selected><?=$languageArray['all_code'][$language]?></option>
                                                             <option value="PostDeliveryOrder">PostDeliveryOrder</option>
                                                             <option value="PostGoodReceived">PostGoodReceived</option>
+                                                            <option value="PullCustomer">PullCustomer</option>
                                                         </select>
                                                     </div>
                                                 </div>
