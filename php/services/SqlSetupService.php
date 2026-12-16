@@ -4,7 +4,7 @@ require_once __DIR__ . '/BaseService.php';
 /**
  * SQL accounting login of a company, set up from the Companies page.
  *
- * Company.sql_setup holds JSON {"database": "...", "username": "...", "password": "<base64(iv + tag + cipher)>"}.
+ * Company.sql_setup holds JSON {"url": "...", "database": "...", "username": "...", "password": "<base64(iv + tag + cipher)>"}.
  * The password is encrypted (it must be read back to log in to SQL) with the key in
  * secret_key.php, kept beside license.php outside the project. It is never sent to the browser.
  */
@@ -17,7 +17,7 @@ class SqlSetupService extends BaseService {
     const TAG_LENGTH = 16;
 
     /**
-     * Database, username of the company and whether a password is saved; null when the company is not accessible
+     * API URL, database, username of the company and whether a password is saved; null when the company is not accessible
      */
     public function get($companyId) {
         if (!$this->canAccessCompany($companyId)) {
@@ -25,6 +25,7 @@ class SqlSetupService extends BaseService {
         }
         $setup = $this->findSetup($companyId);
         return [
+            'url' => $setup['url'] ?? '',
             'database' => $setup['database'] ?? '',
             'username' => $setup['username'] ?? '',
             'has_password' => !empty($setup['password']),
@@ -34,9 +35,14 @@ class SqlSetupService extends BaseService {
     /**
      * Save the SQL login. A blank password keeps the saved one.
      */
-    public function save($companyId, $database, $username, $password) {
+    public function save($companyId, $url, $database, $username, $password) {
         if (!$this->canAccessCompany($companyId)) {
             throw new InvalidArgumentException('Record not found');
+        }
+        $url = trim((string) $url);
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if ($url === '' || filter_var($url, FILTER_VALIDATE_URL) === false || !in_array($scheme, ['http', 'https'], true)) {
+            throw new InvalidArgumentException('Please fill in a valid API URL');
         }
         $database = trim((string) $database);
         if ($database === '') {
@@ -57,8 +63,25 @@ class SqlSetupService extends BaseService {
         $setup['database'] = $database;
         $setup['username'] = $username;
 
-        $json = json_encode(['database' => $setup['database'], 'username' => $setup['username'], 'password' => $setup['password']]);
+        $json = json_encode(['url' => $url, 'database' => $setup['database'], 'username' => $setup['username'], 'password' => $setup['password']]);
         $this->execute("UPDATE {$this->table} SET sql_setup = ?, modified_by = ? WHERE id = ?", 'ssi', [$json, $this->username, intval($companyId)]);
+    }
+
+    /**
+     * API URL (no trailing slash), database, username and plain password of the company for calling SQL; null when not set up.
+     * No access check: callers pass a company they already scoped by permission.
+     */
+    public function getLogin($companyId) {
+        $setup = $this->findSetup($companyId);
+        if (empty($setup['url']) || empty($setup['database']) || empty($setup['username']) || empty($setup['password'])) {
+            return null;
+        }
+        return [
+            'url' => rtrim($setup['url'], '/'),
+            'database' => $setup['database'],
+            'username' => $setup['username'],
+            'password' => $this->decryptPassword($setup['password']),
+        ];
     }
 
     /**

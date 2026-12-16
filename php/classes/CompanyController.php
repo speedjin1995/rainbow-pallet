@@ -142,13 +142,14 @@ class CompanyController extends BaseController {
         }
 
         $companyId = intval($this->getRequiredPost('companyId'));
+        $url = $this->getRequiredPost('url');
         $database = $this->getRequiredPost('database');
         $username = $this->getRequiredPost('username');
         // Not trimmed: spaces can be part of a password
         $password = $_POST['password'] ?? '';
 
         try {
-            $this->sqlSetupService->save($companyId, $database, $username, $password);
+            $this->sqlSetupService->save($companyId, $url, $database, $username, $password);
             $this->success('Updated Successfully!!');
         } catch (InvalidArgumentException $e) {
             $this->failed($e->getMessage());

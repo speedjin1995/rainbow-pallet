@@ -366,6 +366,12 @@
                                                 <div class="modal-body">
                                                     <input type="hidden" id="sqlSetupCompanyId">
                                                     <div class="row mb-3">
+                                                        <label for="sqlUrl" class="col-sm-4 col-form-label"><?=$languageArray['api_url_code'][$language]?> *</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" id="sqlUrl" autocomplete="off">
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-3">
                                                         <label for="sqlDatabase" class="col-sm-4 col-form-label"><?=$languageArray['database_code'][$language]?> *</label>
                                                         <div class="col-sm-8">
                                                             <input type="text" class="form-control" id="sqlDatabase" autocomplete="off">
@@ -1001,14 +1007,14 @@ $(function () {
     $('#submitSqlSetup').on('click', function(){
         var $btn = $(this);
 
-        if ($('#sqlDatabase').val().trim() === '' || $('#sqlUsername').val().trim() === '') {
+        if ($('#sqlUrl').val().trim() === '' || $('#sqlDatabase').val().trim() === '' || $('#sqlUsername').val().trim() === '') {
             toastr["error"]("<?=$languageArray['please_fill_in_the_field_code'][$language]?>", "Failed:");
             return;
         }
 
         $btn.prop('disabled', true);
         $('#spinnerLoading').show();
-        $.post('php/modules/company/index.php', { action: 'saveSqlSetup', companyId: $('#sqlSetupCompanyId').val(), database: $('#sqlDatabase').val(), username: $('#sqlUsername').val(), password: $('#sqlPassword').val() }, function(data){
+        $.post('php/modules/company/index.php', { action: 'saveSqlSetup', companyId: $('#sqlSetupCompanyId').val(), url: $('#sqlUrl').val(), database: $('#sqlDatabase').val(), username: $('#sqlUsername').val(), password: $('#sqlPassword').val() }, function(data){
             var obj = JSON.parse(data);
             if (obj.status === 'success') {
                 $('#sqlSetupModal').modal('hide');
@@ -1329,6 +1335,7 @@ function manageSqlSetup(id) {
             return;
         }
 
+        $('#sqlUrl').val(obj.message.url);
         $('#sqlDatabase').val(obj.message.database);
         $('#sqlUsername').val(obj.message.username);
         $('#sqlPassword').val('');
