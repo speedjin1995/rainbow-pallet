@@ -338,8 +338,79 @@ class DeliveryOrderService extends AccountingService {
         }
 
         $login   = $this->getSqlLogin($rows);
+        $rows    = $this->applySawnTimberPrices($rows);
         $records = $this->payloadBuilder->fromSawnTimber($rows);
         return $this->submitToSql($login, $records, $this->groupIdsByNumber($rows, 'delivery_no', 'weight_id'));
+    }
+
+    /**
+     * Sawn timber weighings can't go through Update Price (the DO (Sales) tab leaves them out),
+     * so a weighing without a unit price takes the suggested price (customer price, else the
+     * item's Selling Price) and it's saved to the weighing. No price at all blocks the post.
+     */
+    private function applySawnTimberPrices($rows) {
+        $itemService = new ItemService($this->db, $this->username);
+        $prices  = [];
+        $tons    = [];
+        $missing = [];
+        foreach ($rows as $row) {
+            $weightId = intval($row['weight_id']);
+            // Rounded like the posted QTY, so the saved total matches the posted line amounts
+            $tons[$weightId][] = round((float) $row['tons'], 4);
+            if (isset($prices[$weightId])) {
+                continue;
+            }
+
+            $prices[$weightId] = ['unitPrice' => (float) ($row['unit_price'] ?? 0), 'suggested' => false];
+            if ($prices[$weightId]['unitPrice'] > 0) {
+                continue;
+            }
+
+            $date = date('Y-m-d', strtotime($row['transaction_date'] ?: $row['record_date']));
+            $suggested = (float) $itemService->getSuggestedPrice($row['company_id'], $row['product_code'], $row['customer_code'], $date, 'DO')['unitPrice'];
+            if ($suggested <= 0) {
+                $missing[$weightId] = $row['transaction_id'];
+            }
+            $prices[$weightId] = ['unitPrice' => $suggested, 'suggested' => true];
+        }
+
+        if (!empty($missing)) {
+            throw new Exception('No unit price for ' . implode(', ', $missing) . '. Please set a customer price or the item\'s Selling Price first');
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $stmt = $this->db->prepare("UPDATE Weight SET unit_price=?, sub_total=?, total_price=?, modified_by=?, modified_date=NOW() WHERE id=? AND synced = 'N'");
+            if (!$stmt) {
+                throw new Exception($this->db->error);
+            }
+            foreach ($prices as $weightId => $price) {
+                if (!$price['suggested']) {
+                    continue;
+                }
+                $unitPriceStr = number_format($price['unitPrice'], 2, '.', '');
+                $subTotal = 0;
+                foreach ($tons[$weightId] as $lineTons) {
+                    $subTotal += round($lineTons * $price['unitPrice'], 2);
+                }
+                $subTotalStr  = number_format($subTotal, 2, '.', '');
+                $stmt->bind_param('ssssi', $unitPriceStr, $subTotalStr, $subTotalStr, $this->username, $weightId);
+                if (!$stmt->execute()) {
+                    throw new Exception($stmt->error);
+                }
+            }
+            $stmt->close();
+            $this->db->commit();
+        } catch (Exception $e) {
+            $this->db->rollback();
+            error_log(static::class . ' sawn timber prices: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+
+        foreach ($rows as $i => $row) {
+            $rows[$i]['unit_price'] = $prices[intval($row['weight_id'])]['unitPrice'];
+        }
+        return $rows;
     }
 
     /* ---------------------------------------------------------------------
