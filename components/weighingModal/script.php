@@ -225,7 +225,7 @@
             }, function(data){
                 var obj = JSON.parse(data);
                 if (obj.status === 'success') {
-                    inModal('#deliveryNo').val(obj.message).data('generated', obj.message);
+                    inModal('#deliveryNo').val(obj.message).data('generated', obj.message).removeClass('is-invalid');
                 } else {
                     notifyFailed(obj.message);
                 }
@@ -469,7 +469,7 @@
         inModal('#salesOrder').val("").trigger('change');
         inModal('#deliveryNo, #transporterCode').val("");
         inModal('#deliveryNo').removeData('generated');
-        inModal('#transporter').val("-").trigger('change');
+        inModal('#transporter').val("").trigger('change');
         inModal('#project').val("-").trigger('change');
         inModal('#destinationCode, #plantCode').val("");
         inModal('#plant').val(DEFAULT_PLANT).trigger('change');
@@ -1034,6 +1034,14 @@
         inModal('#supplierWeight').val(isIncoming ? "0" : "");
         inModal('#divPurchaseOrder').find('label[for="purchaseOrder"]').text(status == "Purchase" ? 'Purchase Order' : 'Sale Order');
 
+        // P/O No is mandatory for Purchase
+        inModal('#purchaseOrder').prop('required', status == "Purchase").removeClass('is-invalid');
+        inModal('#purchaseOrderRequired').toggle(status == "Purchase");
+
+        // Delivery No is mandatory for Sales
+        inModal('#deliveryNo').prop('required', status == "Sales").removeClass('is-invalid');
+        inModal('#deliveryNoRequired').toggle(status == "Sales");
+
         // Customer side details only apply to Purchase
         inModal('#customerSideCard, #customerSideLabel').toggle(status == "Purchase");
 
@@ -1328,9 +1336,7 @@
             return;
         }
 
-        if (!withPrint) {
-            highlightEmptyRequiredSelect2();
-        }
+        highlightEmptyRequiredSelect2();
 
         var isEmptyContainer = inModal('#weightType').val() == 'Empty Container' ? 'Y' : 'N';
 
