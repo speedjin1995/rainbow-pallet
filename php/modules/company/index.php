@@ -23,6 +23,8 @@ switch ($action) {
     case 'saveDocumentNumbers': $controller->saveDocumentNumbers(); break;
     case 'getTableColumns':     $controller->getTableColumns(); break;
     case 'saveTableColumns':    $controller->saveTableColumns(); break;
+    case 'getSqlSetup':         $controller->getSqlSetup(); break;
+    case 'saveSqlSetup':        $controller->saveSqlSetup(); break;
     default:
         echo json_encode(['status' => 'failed', 'message' => 'Invalid action']);
 }

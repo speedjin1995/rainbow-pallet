@@ -4491,3 +4491,43 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALU
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('top_suppliers_desc_code', 'By stock in weight for the filtered period', '按筛选期间入库重量排序', 'Mengikut berat stok masuk bagi tempoh yang ditapis', 'வடிகட்டிய காலத்திற்கான சரக்கு வரவு எடையின்படி');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('share_code', 'Share', '占比', 'Bahagian', 'பங்கு');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('filters_code', 'Filters', '筛选', 'Penapis', 'வடிகட்டிகள்');
+
+-- 16/12/2026 --
+ALTER TABLE `Company` ADD `sql_setup` LONGTEXT NULL DEFAULT NULL AFTER `column_setup`;
+ALTER TABLE `Company_Log` ADD `sql_setup` LONGTEXT NULL DEFAULT NULL AFTER `column_setup`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_COMPANY` AFTER INSERT ON `Company` FOR EACH ROW INSERT INTO Company_Log (
+    company_id, company_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, tin_no, email, mobile_no, has_sawn_timber, column_setup, sql_setup, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.company_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.phone_no, NEW.fax_no, NEW.tin_no, NEW.email, NEW.mobile_no, NEW.has_sawn_timber, NEW.column_setup, NEW.sql_setup, 1, NEW.created_by, NOW()
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_COMPANY` BEFORE UPDATE ON `Company` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Company_Log table
+    INSERT INTO Company_Log (
+        company_id, company_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, tin_no, email, mobile_no, has_sawn_timber, column_setup, sql_setup, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.company_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.phone_no, NEW.fax_no, NEW.tin_no, NEW.email, NEW.mobile_no, NEW.has_sawn_timber, NEW.column_setup, NEW.sql_setup, action_value, NEW.modified_by, NOW()
+    );
+END
+$$
+DELIMITER ;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('sql_configuration_code', 'SQL Configuration', 'SQL 配置', 'Konfigurasi SQL', 'SQL கட்டமைப்பு');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'password_code', 'Password', '密码', 'Kata Laluan', 'கடவுச்சொல்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'password_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('leave_blank_keep_password_code', 'Leave blank to keep current password', '留空以保留当前密码', 'Biarkan kosong untuk mengekalkan kata laluan semasa', 'தற்போதைய கடவுச்சொல்லை வைத்திருக்க காலியாக விடவும்');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'database_code', 'Database', '数据库', 'Pangkalan Data', 'தரவுத்தளம்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'database_code');

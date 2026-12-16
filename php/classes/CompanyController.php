@@ -3,18 +3,21 @@ require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../services/CompanyService.php';
 require_once __DIR__ . '/../services/DocumentNumberService.php';
 require_once __DIR__ . '/../services/TableColumnService.php';
+require_once __DIR__ . '/../services/SqlSetupService.php';
 
 class CompanyController extends BaseController {
 
     private $companyService;
     private $documentNumberService;
     private $tableColumnService;
+    private $sqlSetupService;
 
     public function __construct($db) {
         parent::__construct($db);
         $this->companyService = new CompanyService($db, $this->username);
         $this->documentNumberService = new DocumentNumberService($db, $this->username);
         $this->tableColumnService = new TableColumnService($db, $this->username);
+        $this->sqlSetupService = new SqlSetupService($db, $this->username);
     }
 
     /**
@@ -105,6 +108,52 @@ class CompanyController extends BaseController {
             $this->failed($e->getMessage());
         } catch (Exception $e) {
             error_log('Save table columns: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+    }
+
+    /**
+     * SQL accounting username of a company (the password is never returned)
+     */
+    public function getSqlSetup() {
+        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+            $this->failed('Unauthorized');
+        }
+
+        try {
+            $setup = $this->sqlSetupService->get(intval($this->getRequiredPost('companyId')));
+        } catch (Exception $e) {
+            error_log('Get SQL setup: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+
+        if ($setup === null) {
+            $this->failed('Record not found');
+        }
+        $this->success($setup);
+    }
+
+    /**
+     * Save a company's SQL accounting database, username and password (blank password keeps the saved one)
+     */
+    public function saveSqlSetup() {
+        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+            $this->failed('Unauthorized');
+        }
+
+        $companyId = intval($this->getRequiredPost('companyId'));
+        $database = $this->getRequiredPost('database');
+        $username = $this->getRequiredPost('username');
+        // Not trimmed: spaces can be part of a password
+        $password = $_POST['password'] ?? '';
+
+        try {
+            $this->sqlSetupService->save($companyId, $database, $username, $password);
+            $this->success('Updated Successfully!!');
+        } catch (InvalidArgumentException $e) {
+            $this->failed($e->getMessage());
+        } catch (Exception $e) {
+            error_log('Save SQL setup: ' . $e->getMessage());
             $this->failed('Something went wrong');
         }
     }
