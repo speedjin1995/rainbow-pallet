@@ -235,6 +235,21 @@ class WeightController extends BaseController {
             // New weighings need create, existing ones need edit, on the transaction status's Weighing module
             $statusModule = $f['transactionStatus'] === 'Misc' ? 'Miscellaneous' : $f['transactionStatus'];
             if (!hasModulePermission('Weighing', $statusModule, $isUpdate ? ['edit'] : ['create'])) $this->failed('Unauthorized');
+
+            $missingField = null;
+            if ($f['transactionStatus'] === 'Purchase' && empty($f['purchaseOrder'])) {
+                $missingField = 'po_no_code';
+            } elseif ($f['transactionStatus'] === 'Sales' && empty($f['deliveryNo'])) {
+                $missingField = 'delivery_no_code';
+            } elseif (empty($f['transporter']) || $f['transporter'] === '-') {
+                $missingField = 'transporter_code';
+            }
+            if ($missingField !== null) {
+                $languageArray = $_SESSION['languageArray'] ?? [];
+                $language = $_SESSION['language'] ?? 'en';
+                $this->failed(($languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field') . ': ' . ($languageArray[$missingField][$language] ?? $missingField));
+            }
+
             $this->db->begin_transaction();
             $f['deliveryNo'] = $this->resolveDeliveryNo($f);
             switch ($f['weightType']) {

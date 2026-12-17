@@ -40,6 +40,7 @@ class CompanyService extends BaseService {
         
         $data = [];
         while ($row = $dataResult->fetch_assoc()) {
+            unset($row['sql_setup']); // holds the encrypted SQL password, never sent to the browser
             $data[] = $row;
         }
         
@@ -169,6 +170,9 @@ class CompanyService extends BaseService {
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         $stmt->close();
+        if ($row) {
+            unset($row['sql_setup']); // holds the encrypted SQL password, never sent to the browser
+        }
         
         return $row;
     }

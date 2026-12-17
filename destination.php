@@ -501,7 +501,7 @@ $(function () {
 
     $('#addDestination').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#destinationCode').val("");
         $('#addModal').find('#destinationName').val("");
         $('#addModal').find('#description').val("");

@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/BaseController.php';
-require_once __DIR__ . '/../services/DeliveryOrderService.php';
+require_once __DIR__ . '/../services/Accounting/DeliveryOrder/DeliveryOrderService.php';
 
 class DeliveryOrderController extends BaseController {
     protected $table = 'Weight';
@@ -102,6 +102,19 @@ class DeliveryOrderController extends BaseController {
         header("Content-Disposition: attachment; filename=\"{$export['fileName']}\"");
         echo $export['content'];
         exit;
+    }
+
+    public function handlePostSawnTimber() {
+        $this->requirePermission('post_to_sql');
+        try {
+            $result = $this->service->postSawnTimber($_POST);
+            $this->response($result['status'], $result['message'], array_diff_key($result, ['status' => 1, 'message' => 1]));
+        } catch (mysqli_sql_exception $e) {
+            error_log('DeliveryOrder postSawnTimber: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        } catch (Exception $e) {
+            $this->failed($e->getMessage());
+        }
     }
 
     public function handleGetSawnTimberDetails() {

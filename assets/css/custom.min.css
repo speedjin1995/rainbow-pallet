@@ -249,7 +249,7 @@ div.loading{
   padding: 1rem 1rem 1.5rem;
 }
 .table-expandable .expand-summary {
-  border-left: 4px solid var(--vz-secondary);
+  border-left: 2px solid var(--vz-border-color);
   padding: 0.25rem 0 0.25rem 1.25rem;
   margin-bottom: 1rem;
 }
@@ -261,16 +261,48 @@ div.loading{
   font-weight: 600;
 }
 .table-expandable .expand-summary .expand-title i {
-  color: var(--vz-secondary);
+  color: #878a99;
   font-size: 1.2rem;
   margin-right: 0.75rem;
 }
-/* Totals line up under the title text, past the icon */
-.table-expandable .expand-summary > .row {
+/* Totals line up under the title text, past the icon: small muted label, larger tabular figure */
+.table-expandable .expand-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+  margin-top: 12px;
   padding-left: 1.95rem;
 }
-.table-expandable .expand-summary > .row p {
-  margin-bottom: 0.25rem;
+.table-expandable .expand-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.table-expandable .expand-total-label {
+  font-size: 0.8125rem;
+  color: #878a99;
+}
+.table-expandable .expand-total-value {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--vz-heading-color);
+  font-variant-numeric: tabular-nums;
+}
+.table-expandable .expand-total-unit {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: #878a99;
+  margin-right: 4px;
+}
+/* Free text (e.g. remarks) keeps body size and wraps instead of reading as a figure */
+.table-expandable .expand-total-text {
+  font-size: 0.875rem;
+  font-weight: 400;
+  max-width: 480px;
+  white-space: normal;
+}
+.table-expandable td.text-end {
+  font-variant-numeric: tabular-nums;
 }
 .table-expandable > tbody > tr.dt-hasChild + tr > td table.dataTable {
   background-color: #fff;
@@ -285,7 +317,8 @@ div.loading{
   .table-expandable .expand-summary {
     padding-left: 0.75rem;
   }
-  .table-expandable .expand-summary > .row {
+  .table-expandable .expand-totals {
     padding-left: 0;
+    gap: 8px 24px;
   }
 }

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
+require_once __DIR__ . '/SqlSetupService.php';
+require_once __DIR__ . '/Api/ApiService.php';
 
 class SupplierService extends BaseService {
 
@@ -222,6 +224,130 @@ class SupplierService extends BaseService {
         $stmt->close();
 
         return ['supplier_code' => $supplierCode, 'name' => $supplierName];
+    }
+
+    /**
+     * Pull suppliers of the company from SQL Account (GET {url}/suppliers) and add or update them by supplier code.
+     * Logged to Api_Log as PullSupplier.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    public function pullFromSql($companyId) {
+        $companyId = (int) $companyId;
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Supplier SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        set_time_limit(400);
+        $url = $login['url'] . '/suppliers';
+
+        // A GET has no body - record which company was pulled
+        $company  = searchCompanyById($companyId, $this->db);
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->get('PullSupplier', $url, ['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], $login, 300);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
+
+        $responseData = $response['data'];
+        $httpCode     = $response['httpCode'];
+        $err          = $response['error'];
+
+        if ($httpCode !== 200 || ($responseData['status'] ?? '') !== 'success' || empty($responseData['data'])) {
+            $result = [
+                'status'  => 'failed',
+                'message' => $responseData['message'] ?? ($err !== '' ? 'Failed to connect to SQL' : 'No suppliers received from SQL'),
+            ];
+        } else {
+            try {
+                $this->db->begin_transaction();
+                $counts = $this->upsertSqlSuppliers($responseData['data'], $companyId);
+                $this->db->commit();
+                $result = [
+                    'status'  => 'success',
+                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated']) . ' suppliers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated)',
+                ];
+            } catch (Exception $e) {
+                $this->db->rollback();
+                error_log('Supplier pull from SQL: ' . $e->getMessage());
+                $result = ['status' => 'failed', 'message' => 'Failed to save suppliers'];
+                $err = $result['message'];
+            }
+        }
+
+        // Log SQL's own response; status goes first because the API Log screen reads SUCCESS/FAILED from the start of the text
+        if (is_array($responseData)) {
+            $responseToLog = json_encode(['status' => $result['status']] + $responseData, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response['raw'];
+        }
+        $api->updateLog($response['logId'], $responseToLog, $httpCode, $err);
+
+        return $result;
+    }
+
+    /**
+     * Add or update SQL Account suppliers in the company. SQL returns one row per branch, billing branch first - the first row per code is used.
+     * @return array ['added' => n, 'updated' => n]
+     */
+    private function upsertSqlSuppliers($rows, $companyId) {
+        $added = 0;
+        $updated = 0;
+        $seen = [];
+
+        foreach ($rows as $row) {
+            $code = trim((string) ($row['CODE'] ?? ''));
+            if ($code === '' || isset($seen[$code])) {
+                continue;
+            }
+            $seen[$code] = true;
+
+            $name    = trim((string) ($row['COMPANYNAME'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $addr1   = (string) ($row['ADDRESS1'] ?? '');
+            $addr2   = (string) ($row['ADDRESS2'] ?? '');
+            $addr3   = (string) ($row['ADDRESS3'] ?? '');
+            $phone   = (string) ($row['PHONE1'] ?? '');
+            $fax     = (string) ($row['FAX1'] ?? '');
+            $contact = (string) ($row['ATTENTION'] ?? '');
+
+            $stmt = $this->db->prepare("SELECT id, name FROM Supplier WHERE supplier_code=? AND company=? AND status='0'");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('si', $code, $companyId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $existing = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if ($existing) {
+                $stmt = $this->db->prepare("UPDATE Supplier SET name=?, address_line_1=?, address_line_2=?, address_line_3=?, phone_no=?, fax_no=?, contact_name=?, is_manual='N', modified_by=? WHERE id=?");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('ssssssssi', $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $existing['id']);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+
+                if ($existing['name'] !== $name) {
+                    $this->updateMasterDataNameValue($existing['name'], $name, 'Supplier', $companyId);
+                }
+                $updated++;
+            } else {
+                $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, contact_name, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('issssssssss', $companyId, $code, $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $this->username);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+                $added++;
+            }
+        }
+
+        return ['added' => $added, 'updated' => $updated];
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {

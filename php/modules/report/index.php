@@ -33,6 +33,12 @@ switch ($action) {
     case 'getItemPriceLogDetails':
         $controller->handleGetItemPriceLogDetails();
         break;
+    case 'filterApiLog':
+        $controller->handleFilterApiLog();
+        break;
+    case 'getApiLogDetails':
+        $controller->handleGetApiLogDetails();
+        break;
     default:
         echo json_encode(['status' => 'failed', 'message' => 'Invalid action']);
 }

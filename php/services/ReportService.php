@@ -755,6 +755,46 @@ class ReportService extends BaseService {
         return $html;
     }
 
+    // ─── API Log ──────────────────────────────────────────────────────────────────
+
+    // Api_Log has no company column, so access is gated by the Api Log permission only
+    public function filterApiLog($post) {
+        $f = ['sql' => '', 'types' => '', 'values' => []];
+
+        $from = $this->toDbDate($post['fromDateSearch'] ?? '', '00:00:00');
+        if ($from !== null) {
+            $this->add($f, " AND request_datetime >= ?", 's', [$from]);
+        }
+        $to = $this->toDbDate($post['toDateSearch'] ?? '', '23:59:59');
+        if ($to !== null) {
+            $this->add($f, " AND request_datetime <= ?", 's', [$to]);
+        }
+        $services = $this->value($post, 'services');
+        if ($services !== null) {
+            $this->add($f, " AND services = ?", 's', [$services]);
+        }
+        $url = $this->value($post, 'url');
+        if ($url !== null) {
+            $this->add($f, " AND url LIKE ?", 's', ['%' . addcslashes($url, '%_\\') . '%']);
+        }
+
+        // status is a computed column, so HAVING - must stay the last filter
+        $status = $this->value($post, 'status');
+        if ($status !== null) {
+            $this->add($f, " HAVING status = ?", 's', [$status]);
+        }
+
+        // request / response are longtext - loaded per row by getApiLogDetails
+        $rows = $this->fetchAll("SELECT id, services, method, url, error_message, request_datetime, response_datetime, CASE WHEN response IS NULL THEN '' WHEN response LIKE '{\"status\":\"success\"%' THEN 'SUCCESS' ELSE 'FAILED' END AS status FROM Api_Log WHERE 1=1" . $f['sql'] . " ORDER BY id DESC", $f['types'], $f['values']);
+
+        return ['status' => 'success', 'dataTable' => $rows];
+    }
+
+    public function getApiLogDetails($id) {
+        $rows = $this->fetchAll("SELECT request, response FROM Api_Log WHERE id = ?", 'i', [$id]);
+        return $rows[0] ?? null;
+    }
+
     // ─── Audit Log ────────────────────────────────────────────────────────────────
 
     /**

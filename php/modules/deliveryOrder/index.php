@@ -28,6 +28,9 @@ switch ($action) {
     case 'exportSawnTimber':
         $controller->handleExportSawnTimber();
         break;
+    case 'postSawnTimber':
+        $controller->handlePostSawnTimber();
+        break;
     case 'getSawnTimberDetails':
         $controller->handleGetSawnTimberDetails();
         break;

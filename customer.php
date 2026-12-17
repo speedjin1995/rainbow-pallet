@@ -371,6 +371,13 @@
                                                                 </button>
                                                                 <?php endif; ?>
 
+                                                                <?php if(hasModulePermission('Master Data', 'Customer', ['pull_from_sql'])): ?>
+                                                                <button type="button" id="pullSql" class="btn btn-danger waves-effect waves-light">
+                                                                    <i class="ri-file-add-line align-middle me-1"></i>
+                                                                    <?=$languageArray['pull_from_sql_code'][$language] ?? 'Pull From SQL'?>
+                                                                </button>
+                                                                <?php endif; ?>
+
                                                                 <?php if(hasModulePermission('Master Data', 'Customer', ['cancelled'])): ?>
                                                                 <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i>
@@ -595,7 +602,7 @@ $(function () {
 
     $('#addCustomers').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#customerCode').val("");
         $('#addModal').find('#companyName').val("");
         $('#addModal').find('#companyRegNo').val("");
@@ -663,6 +670,33 @@ $(function () {
         };
 
         reader.readAsBinaryString(file);
+    });
+
+    $('#pullSql').on('click', function(){
+        if (!confirm('Pull customers from SQL? Existing customers with the same code will be updated.')) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        $('#spinnerLoading').show();
+
+        $.post('php/modules/customer/index.php', {action: 'pull', company: $('#companySearch').val() || ''}, function(data){
+            var obj = JSON.parse(data);
+
+            if (obj.status === 'success') {
+                toastr["success"](obj.message, "Success:");
+                renderTable();
+            }
+            else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function(){
+            toastr["error"]("Failed to pull from SQL", "Failed:");
+        }).always(function(){
+            button.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
     });
 
     $('#multiDeactivate').on('click', function () {

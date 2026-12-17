@@ -227,9 +227,12 @@
                                     </div>
                                     <div class="col-xxl-4 col-lg-4 mb-3">
                                         <div class="row">
-                                            <label for="purchaseOrder" class="col-sm-4 col-form-label"><?=$languageArray['po_no_code'][$language]?></label>
+                                            <label for="purchaseOrder" class="col-sm-4 col-form-label"><?=$languageArray['po_no_code'][$language]?> <span class="text-danger" id="purchaseOrderRequired" style="display:none">*</span></label>
                                             <div class="col-sm-8">
                                                 <input type="text" class="form-control" id="purchaseOrder" name="purchaseOrder" placeholder="<?=$languageArray['purchase_order_no_code'][$language]?>">
+                                                <div class="invalid-feedback">
+                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -272,11 +275,14 @@
                                     </div>
                                     <div class="col-xxl-4 col-lg-4 mb-3" id="doDisplay">
                                         <div class="row">
-                                            <label for="deliveryNo" class="col-sm-4 col-form-label"><?=$languageArray['delivery_no_code'][$language]?></label>
+                                            <label for="deliveryNo" class="col-sm-4 col-form-label"><?=$languageArray['delivery_no_code'][$language]?> <span class="text-danger" id="deliveryNoRequired" style="display:none">*</span></label>
                                             <div class="col-sm-8">
-                                                <div class="input-group">
+                                                <div class="input-group has-validation">
                                                     <input type="text" class="form-control" id="deliveryNo" name="deliveryNo" placeholder="<?=$languageArray['delivery_no_code'][$language]?>">
                                                     <button type="button" class="btn btn-outline-secondary" id="generateDoNo"><i class="ri-refresh-line"></i></button>
+                                                    <div class="invalid-feedback">
+                                                        <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
@@ -357,10 +363,10 @@
                                     </div>
                                     <div class="col-xxl-4 col-lg-4 mb-3">
                                         <div class="row">
-                                            <label for="transporter" class="col-sm-4 col-form-label"><?=$languageArray['transporter_code'][$language]?></label>
+                                            <label for="transporter" class="col-sm-4 col-form-label"><?=$languageArray['transporter_code'][$language]?> <span class="text-danger">*</span></label>
                                             <div class="col-sm-8">
                                                 <select class="form-select select2" id="transporter" name="transporter" required>
-                                                    <option selected="-">-</option>
+                                                    <option value="" selected></option>
                                                     <option value="Own Transport" data-code="Own Transport"><?=$languageArray['own_transport_code'][$language]?></option>
                                                     <option value="Third Party" data-code="Third Party"><?=$languageArray['third_party_code'][$language]?></option>
                                                 </select>

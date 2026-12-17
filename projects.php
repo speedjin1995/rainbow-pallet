@@ -437,7 +437,7 @@
                 $('#addModal').find('#id').val("");
                 $('#addModal').find('#projectCode').val("");
                 $('#addModal').find('#projectDescription').val("");
-                $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+                $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
 
                 // Remove Validation Error Message
                 $('#addModal .is-invalid').removeClass('is-invalid');

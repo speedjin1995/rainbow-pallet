@@ -534,7 +534,7 @@ $(function () {
 
     $('#addLocation').on('click', function(){
         $('#addModal').find('#id').val("");
-        $('#addModal').find('#company').val(sessionCompanyId).trigger('change');
+        $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#locationCode').val("");
         $('#addModal').find('#locationName').val("");
         $('#addModal').find('#plant').val("");

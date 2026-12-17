@@ -4491,3 +4491,76 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALU
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('top_suppliers_desc_code', 'By stock in weight for the filtered period', '按筛选期间入库重量排序', 'Mengikut berat stok masuk bagi tempoh yang ditapis', 'வடிகட்டிய காலத்திற்கான சரக்கு வரவு எடையின்படி');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('share_code', 'Share', '占比', 'Bahagian', 'பங்கு');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('filters_code', 'Filters', '筛选', 'Penapis', 'வடிகட்டிகள்');
+
+-- 16/12/2026 --
+ALTER TABLE `Company` ADD `sql_setup` LONGTEXT NULL DEFAULT NULL AFTER `column_setup`;
+ALTER TABLE `Company_Log` ADD `sql_setup` LONGTEXT NULL DEFAULT NULL AFTER `column_setup`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_COMPANY` AFTER INSERT ON `Company` FOR EACH ROW INSERT INTO Company_Log (
+    company_id, company_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, tin_no, email, mobile_no, has_sawn_timber, column_setup, sql_setup, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.company_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.phone_no, NEW.fax_no, NEW.tin_no, NEW.email, NEW.mobile_no, NEW.has_sawn_timber, NEW.column_setup, NEW.sql_setup, 1, NEW.created_by, NOW()
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_COMPANY` BEFORE UPDATE ON `Company` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Company_Log table
+    INSERT INTO Company_Log (
+        company_id, company_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, tin_no, email, mobile_no, has_sawn_timber, column_setup, sql_setup, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.company_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.phone_no, NEW.fax_no, NEW.tin_no, NEW.email, NEW.mobile_no, NEW.has_sawn_timber, NEW.column_setup, NEW.sql_setup, action_value, NEW.modified_by, NOW()
+    );
+END
+$$
+DELIMITER ;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('sql_configuration_code', 'SQL Configuration', 'SQL 配置', 'Konfigurasi SQL', 'SQL கட்டமைப்பு');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'password_code', 'Password', '密码', 'Kata Laluan', 'கடவுச்சொல்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'password_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) VALUES ('leave_blank_keep_password_code', 'Leave blank to keep current password', '留空以保留当前密码', 'Biarkan kosong untuk mengekalkan kata laluan semasa', 'தற்போதைய கடவுச்சொல்லை வைத்திருக்க காலியாக விடவும்');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'database_code', 'Database', '数据库', 'Pangkalan Data', 'தரவுத்தளம்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'database_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'api_url_code', 'API URL', 'API 网址', 'URL API', 'API URL' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'api_url_code');
+
+CREATE TABLE IF NOT EXISTS `Api_Log` (
+  `id` int(15) NOT NULL AUTO_INCREMENT,
+  `services` varchar(50) DEFAULT NULL,
+  `method` varchar(10) DEFAULT NULL,
+  `url` varchar(500) DEFAULT NULL,
+  `request` longtext DEFAULT NULL,
+  `request_datetime` datetime NOT NULL DEFAULT current_timestamp(),
+  `response` longtext DEFAULT NULL,
+  `response_datetime` datetime DEFAULT NULL,
+  `status_code` int(5) DEFAULT NULL,
+  `error_message` longtext DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'api_log_code', 'API Log', 'API 日志', 'Log API', 'API பதிவு' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'api_log_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'service_name_code', 'Service Name', '服务名称', 'Nama Perkhidmatan', 'சேவை பெயர்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'service_name_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'method_code', 'Method', '方法', 'Kaedah', 'முறை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'method_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'endpoint_code', 'Endpoint', '端点', 'Titik Akhir', 'இறுதிப்புள்ளி' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'endpoint_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'request_code', 'Request', '请求', 'Permintaan', 'கோரிக்கை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'request_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'response_code', 'Response', '响应', 'Respons', 'பதில்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'response_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'request_datetime_code', 'Request Date Time', '请求时间', 'Tarikh Masa Permintaan', 'கோரிக்கை தேதி நேரம்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'request_datetime_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'response_datetime_code', 'Response Date Time', '响应时间', 'Tarikh Masa Respons', 'பதில் தேதி நேரம்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'response_datetime_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'error_message_code', 'Error Message', '错误信息', 'Mesej Ralat', 'பிழைச் செய்தி' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'error_message_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'view_code', 'View', '查看', 'Lihat', 'பார்க்க' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'view_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'all_code', 'All', '全部', 'Semua', 'அனைத்தும்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'all_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'full_request_code', 'Full Request', '完整请求', 'Permintaan Penuh', 'முழு கோரிக்கை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'full_request_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'full_response_code', 'Full Response', '完整响应', 'Respons Penuh', 'முழு பதில்' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'full_response_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'pull_from_sql_code', 'Pull From SQL', '从SQL拉取', 'Tarik Dari SQL', 'SQL இலிருந்து இழு' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'pull_from_sql_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'weight_out_code', 'Weight Out', '出磅', 'Timbang Keluar', 'வெளியேறும் எடை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'weight_out_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'confirm_post_sql_code', 'Are you sure you want to post to SQL?', '确定要过账到SQL吗？', 'Adakah anda pasti mahu hantar ke SQL?', 'SQL க்கு அனுப்ப விரும்புகிறீர்களா?' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'confirm_post_sql_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'confirm_post_sql_items_code', 'Are you sure you want to post these items to SQL?', '确定要将这些项目过账到SQL吗？', 'Adakah anda pasti mahu hantar item ini ke SQL?', 'இந்த உருப்படிகளை SQL க்கு அனுப்ப விரும்புகிறீர்களா?' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'confirm_post_sql_items_code');

@@ -289,6 +289,12 @@
                                 <li class="nav-item">
                                     <a href="auditLog.php" class="nav-link"><?=$languageArray['audit_log_code'][$language]?></a>
                                 </li>
+                                <?php endif; ?>
+
+                                <?php if(hasModulePermission('Reports', 'Api Log', ['view'])): ?>
+                                <li class="nav-item">
+                                    <a href="apiLog.php" class="nav-link"><?=$languageArray['api_log_code'][$language]?></a>
+                                </li>
                                 <?php endif; ?>                        
                             </li>
                         </ul>

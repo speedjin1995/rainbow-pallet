@@ -97,7 +97,9 @@ $showSawnTimberTab = $canViewAllCompanies || $companyHasSawnTimber === 'Y';
 // (the row button and the save endpoint check the weighing's own transaction type)
 $canEditSawnTimber = $showSawnTimberTab && hasModulePermission('Sawn Timber', 'Sawn Timber', ['edit']);
 $canEditSawnTimberWeight = $showSawnTimberTab && hasPermission('Weighing', ['edit']);
-$showSawnTimberActions = $canEditSawnTimber || $canEditSawnTimberWeight;
+// Row Post to SQL - same permission as the tab's Post to SQL button
+$canPostSawnTimber = $showSawnTimberTab && hasModulePermission('Accounting', 'Delivery Order', ['post_to_sql']);
+$showSawnTimberActions = $canEditSawnTimber || $canEditSawnTimberWeight || $canPostSawnTimber;
 
 // Search lists - plants are filtered by id, customer / supplier by "type:code"
 if ($showSawnTimberTab) {
@@ -752,17 +754,12 @@ if ($canEditSawnTimber) {
 
         // Date picker
         $('#fromDateSearch').flatpickr({
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
+            dateFormat: "d-m-Y",
             defaultDate: yesterday
         });
 
         $('#toDateSearch').flatpickr({
-            //dateFormat: "d-m-Y",
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
+            dateFormat: "d-m-Y",
             defaultDate: today
         });
 
@@ -829,7 +826,7 @@ if ($canEditSawnTimber) {
             });
 
             if (selectedIds.length > 0) {
-                if (confirm('Are you sure you want to post to SQL these items?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/deliveryOrder/index.php', {
                         action: 'post',
@@ -860,7 +857,7 @@ if ($canEditSawnTimber) {
                     });
                 }
             } else {
-                if (confirm('Are you sure you want to post to SQL?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/deliveryOrder/index.php', {
                         action: 'post',
@@ -920,6 +917,55 @@ if ($canEditSawnTimber) {
         });
 
         filterDropdownByTransactionStatus('#productSearch', 'allProductOptions', 'Sales');
+
+        // Customer and product filters follow the selected company
+        $('#companySearch').on('change', loadSalesSearchLists);
+        loadSalesSearchLists();
+    }
+
+    function loadSalesSearchLists() {
+        loadCompanyLists('#companySearch', function (lists) {
+            var salesProducts = $.grep(lists.products, function (item) {
+                return item.is_sales === 'Y';
+            });
+            fillSearchOptions($('#customerNoSearch'), lists.customers, '', 'customer_code');
+            fillSearchOptions($('#productSearch'), salesProducts, '', 'product_code');
+            $('#customerNoSearch, #productSearch').val('-').trigger('change');
+        });
+    }
+
+    function loadCompanyLists(companySelector, onLoaded) {
+        var companyId = $(companySelector).val();
+        if (!companyId) {
+            return;
+        }
+
+        $.post('php/modules/weighing/index.php', { action: 'companyLists', company: companyId }, function (data) {
+            var obj = JSON.parse(data);
+            // Ignore a late reply for a company that is no longer selected
+            if ($(companySelector).val() !== companyId) {
+                return;
+            }
+            if (obj.status === 'success') {
+                onLoaded(obj.data);
+            } else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function () {
+            toastr["error"]("Something went wrong", "Failed:");
+        });
+    }
+
+    // Replace a search dropdown's options (or an optgroup's), keeping its "-" placeholder
+    function fillSearchOptions($target, items, valuePrefix, codeField) {
+        $target.find('option').filter(function () {
+            return this.value !== '-' && this.value !== '';
+        }).remove();
+        $.each(items, function (i, item) {
+            $target.append($('<option>').val(valuePrefix + item[codeField]).text(item.name));
+        });
+        // Select2 caches an optgroup's children under this id; drop it so the new ones are shown
+        $target.filter('optgroup').removeAttr('data-select2-id');
     }
 
     // Filter dropdown options based on transaction status
@@ -1076,18 +1122,21 @@ if ($canEditSawnTimber) {
 
         returnString += `
         </div>
-        <div class="row mt-2">
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['total_delivery_amount_code'][$language]?>:</strong> ${displayWeightMT(row.totalDeliverAmt)}</p>
+        <div class="expand-totals">
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['total_delivery_amount_code'][$language]?></span>
+                <span class="expand-total-value">${displayWeightMT(row.totalDeliverAmt)}</span>
             </div>`;
 
         if (isSADMIN && row.weights && row.weights.length > 0) {
             returnString += `
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['unit_price_code'][$language]?>:</strong> RM ${displayValue(row.weights[0].unit_price)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['unit_price_code'][$language]?></span>
+                <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayValue(row.weights[0].unit_price)}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['total_price_code'][$language]?>:</strong> RM ${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.totalDeliverAmt)/1000), 2)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['total_price_code'][$language]?></span>
+                <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.totalDeliverAmt)/1000), 2)}</span>
             </div>
             `;
         }
@@ -1104,11 +1153,11 @@ if ($canEditSawnTimber) {
                         <th><?=$languageArray['vehicle_no_code'][$language]?></th>
                         <th><?=$languageArray['transporter_code'][$language]?></th>
                         <th><?=$languageArray['destination_code'][$language]?></th>
-                        <th><?=$languageArray['gross_incoming_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['gross_incoming_code'][$language]?></th>
                         <th><?=$languageArray['incoming_date_code'][$language]?></th>
-                        <th><?=$languageArray['tare_outgoing_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['tare_outgoing_code'][$language]?></th>
                         <th><?=$languageArray['outgoing_date_code'][$language]?></th>
-                        <th><?=$languageArray['nett_weight_code'][$language]?></th>`;
+                        <th class="text-end"><?=$languageArray['nett_weight_code'][$language]?></th>`;
                         if (editMode || canIncludePrice) {
                             // "all" keeps the price inputs from collapsing - collapsed cells are copied as HTML, which would duplicate the input ids
                             var priceClass = editMode ? ' class="all"' : '';
@@ -1134,11 +1183,11 @@ if ($canEditSawnTimber) {
                             <td>${displayValue(weights[i].lorry_plate_no1)}</td>
                             <td>${displayValue(weights[i].transporter)}</td>
                             <td>${displayValue(weights[i].destination)}</td>
-                            <td>${displayWeightMT(weights[i].gross_weight1)}</td>
+                            <td class="text-end">${displayWeightMT(weights[i].gross_weight1)}</td>
                             <td>${displayValue(weights[i].gross_weight1_date)}</td>
-                            <td>${displayWeightMT(weights[i].tare_weight1)}</td>
+                            <td class="text-end">${displayWeightMT(weights[i].tare_weight1)}</td>
                             <td>${displayValue(weights[i].tare_weight1_date)}</td>
-                            <td>${displayWeightMT(weights[i].nett_weight1)}</td>`
+                            <td class="text-end">${displayWeightMT(weights[i].nett_weight1)}</td>`
                             if (editMode) {
                                 var existingPrice = parseFloat(weights[i].unit_price);
                                 var hasPrice = !isNaN(existingPrice) && existingPrice > 0;
@@ -1172,7 +1221,7 @@ if ($canEditSawnTimber) {
                                 // stopPropagation: don't let the clicks reach the parent row's expand handler
                                 returnString += `
                                 <td>
-                                    <div class="row g-1 d-flex">`;
+                                    <div class="d-flex flex-nowrap gap-1">`;
 
                                 if (canEditWeight) {
                                     returnString += `
@@ -1461,7 +1510,7 @@ if ($canEditSawnTimber) {
                     });
 
                     if (selectedDOs.length > 0) {
-                        if (confirm('Are you sure you want to post to SQL these items?')) {
+                        if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                             $('#spinnerLoading').show();
                             $.post('php/modules/deliveryOrder/index.php', {
                                 action: 'post',
@@ -1499,10 +1548,24 @@ if ($canEditSawnTimber) {
     // 3. DO (Sawn Timber)
     // =========================================================================
     var canEditSawnTimber = <?= $canEditSawnTimber ? 'true' : 'false' ?>;
+    var canPostSawnTimber = <?= $canPostSawnTimber ? 'true' : 'false' ?>;
     var sawnTimberTable = null; // DO (Sawn Timber) DataTable, created the first time the tab is opened
 
     // Search bar, list, expandable rows, Export Excel and Post to SQL of the DO (Sawn Timber) tab
+    function loadSawnTimberSearchLists() {
+        loadCompanyLists('#stCompanySearch', function (lists) {
+            var $groups = $('#stCustomerSupplierSearch optgroup');
+            fillSearchOptions($groups.eq(0), lists.customers, 'customer:', 'customer_code');
+            fillSearchOptions($groups.eq(1), lists.suppliers, 'supplier:', 'supplier_code');
+            $('#stCustomerSupplierSearch').val('').trigger('change');
+        });
+    }
+
     function initSawnTimberTab() {
+        // Customer / supplier filter follows the selected company
+        $('#stCompanySearch').on('change', loadSawnTimberSearchLists);
+        loadSawnTimberSearchLists();
+
         const today = new Date();
         const yesterday = new Date(today);
         yesterday.setDate(yesterday.getDate() - 1);
@@ -1577,9 +1640,52 @@ if ($canEditSawnTimber) {
             }
         });
 
-        // Post to SQL for sawn timber - screen only for now, the posting logic comes later
+        // Post to SQL - the ticked sawn timber records, or every record matching the filters when none is ticked
+        // (one DO per record, one item line per sawn timber detail)
         $('#stPostSQL').on('click', function () {
-            toastr["info"](<?= json_encode($languageArray['coming_soon_code'][$language] ?? 'Coming soon') ?>, <?= json_encode($languageArray['post_to_sql_code'][$language]) ?>);
+            var selectedIds = [];
+
+            $("#sawnTimberTable > tbody > tr > td.select-checkbox input[type='checkbox']").each(function () {
+                if (this.checked) {
+                    selectedIds.push($(this).val());
+                }
+            });
+
+            postSawnTimber(selectedIds);
+        });
+    }
+
+    // Post sawn timber records to SQL: the given record ids (row button / ticked rows),
+    // or every record matching the filters when the list is empty
+    function postSawnTimber(selectedIds) {
+        if (!confirm(selectedIds.length > 0 ? '<?=$languageArray['confirm_post_sql_items_code'][$language]?>' : '<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
+            return;
+        }
+
+        $('#spinnerLoading').show();
+        $.post('php/modules/deliveryOrder/index.php', {
+            action: 'postSawnTimber',
+            fromDate: $('#stFromDateSearch').val(),
+            toDate: $('#stToDateSearch').val(),
+            company: $('#stCompanySearch').val() || '',
+            plant: $('#stPlantSearch').val() || '',
+            transactionId: $('#stTransactionIdSearch').val() || '',
+            customerSupplier: $('#stCustomerSupplierSearch').val() || '',
+            userID: selectedIds,
+            type: selectedIds.length > 0 ? 'MULTI' : 'ALL'
+        }, function (data) {
+            var obj = JSON.parse(data);
+            $('#spinnerLoading').hide();
+
+            if (obj.status === 'success') {
+                sawnTimberTable.ajax.reload(null, false);
+                toastr["success"](obj.message, "Success:");
+            } else if (obj.status === 'failed') {
+                sawnTimberTable.ajax.reload(null, false);
+                toastr["error"](obj.message, "Failed:");
+            } else {
+                toastr["error"]("Something wrong when activate", "Failed:");
+            }
         });
     }
 
@@ -1635,19 +1741,35 @@ if ($canEditSawnTimber) {
                     orderable: false,
                     responsivePriority: 1,
                     render: function (data, type, row) {
-                        var buttons = '<div class="row g-1 d-flex">';
+                        // One action button with a dropdown, same as the DO (Sales) table
+                        var items = '';
 
                         // Edit the weighing tied to this sawn timber record
                         if (row.weight_id && canEditWeighingType(row.transaction_status)) {
-                            buttons += '<div class="col-auto"><button title="<?=$languageArray['edit_code'][$language]?> - <?=$languageArray['weighing_code'][$language]?>" type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); editWeight(' + row.weight_id + ', \x27N\x27)"><i class="mdi mdi-weight"></i></button></div>';
+                            items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editWeight(' + row.weight_id + ', \x27N\x27)"><i class="mdi mdi-weight align-middle me-1"></i> <?=$languageArray['weight_out_code'][$language]?></a></li>';
                         }
 
                         // Edit the sawn timber record itself
                         if (canEditSawnTimber) {
-                            buttons += '<div class="col-auto"><button title="<?=$languageArray['edit_code'][$language]?> - <?=$languageArray['sawn_timber_code'][$language]?>" type="button" class="btn btn-info btn-sm" onclick="event.stopPropagation(); editSawnTimber(' + data + ')"><i class="fas fa-pen"></i></button></div>';
+                            items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editSawnTimber(' + data + ')"><i class="fas fa-pen align-middle me-1"></i> <?=$languageArray['edit_code'][$language]?></a></li>';
                         }
 
-                        return buttons + '</div>';
+                        // Post this record to SQL - only an unsynced Sales weighing can be posted as a DO
+                        if (canPostSawnTimber && row.weight_id && row.transaction_status === 'Sales' && row.synced !== 'Y') {
+                            items += '<li><a class="dropdown-item post-item-btn" onclick="event.stopPropagation(); postSawnTimber([' + data + '])"><i class="ri-send-plane-line align-middle me-1"></i> <?=$languageArray['post_code'][$language]?></a></li>';
+                        }
+
+                        if (items === '') {
+                            return '';
+                        }
+                        return `
+                            <div class="dropdown d-inline-block">
+                                <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="ri-more-fill align-middle"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                            </div>
+                        `;
                     }
                 }<?php endif; ?>
             ]
@@ -1678,24 +1800,30 @@ if ($canEditSawnTimber) {
         <div class="d-flex justify-content-between align-items-center">
             <h5 class="expand-title"><i class="ri-file-list-3-fill"></i><?=$languageArray['delivery_order_information_code'][$language]?></h5>
         </div>
-        <div class="row mt-2">
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['do_no_code'][$language]?>:</strong> ${displayValue(row.delivery_no)}</p>
+        <div class="expand-totals">
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['do_no_code'][$language]?></span>
+                <span class="expand-total-value">${displayValue(row.delivery_no)}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['vehicle_no_code'][$language]?>:</strong> ${displayValue(row.lorry_plate_no1)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['vehicle_no_code'][$language]?></span>
+                <span class="expand-total-value">${displayValue(row.lorry_plate_no1)}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['destination_code'][$language]?>:</strong> ${displayValue(row.destination)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['destination_code'][$language]?></span>
+                <span class="expand-total-value">${displayValue(row.destination)}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['total_pcs_code'][$language]?>:</strong> ${totalPieces}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['total_pcs_code'][$language]?></span>
+                <span class="expand-total-value">${totalPieces}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['total_tons_code'][$language]?>:</strong> ${totalTons.toFixed(4)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['total_tons_code'][$language]?></span>
+                <span class="expand-total-value">${totalTons.toFixed(4)}</span>
             </div>
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['remarks_code'][$language]?>:</strong> ${displayValue(row.remarks)}</p>
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['remarks_code'][$language]?></span>
+                <span class="expand-total-value expand-total-text">${displayValue(row.remarks)}</span>
             </div>
         </div>
         </div>
@@ -1706,14 +1834,14 @@ if ($canEditSawnTimber) {
                         <th><?=$languageArray['species_code'][$language]?></th>
                         <th><?=$languageArray['lot_code'][$language]?></th>
                         <th><?=$languageArray['bundle_code'][$language]?></th>
-                        <th><?=$languageArray['thick_code'][$language]?></th>
-                        <th><?=$languageArray['width_code'][$language]?></th>
-                        <th><?=$languageArray['length_code'][$language]?></th>
-                        <th><?=$languageArray['pieces_code'][$language]?></th>
-                        <th><?=$languageArray['tons_code'][$language]?></th>
-                        <th><?=$languageArray['kd_charges_code'][$language]?></th>
-                        <th><?=$languageArray['bundling_charges_code'][$language]?></th>
-                        <th><?=$languageArray['grader_fees_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['thick_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['width_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['length_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['pieces_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['tons_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['kd_charges_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['bundling_charges_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['grader_fees_code'][$language]?></th>
                     </tr>
                 </thead>
                 <tbody>`;
@@ -1730,14 +1858,14 @@ if ($canEditSawnTimber) {
                     <td>${displayValue(d.species)}</td>
                     <td>${displayValue(d.lot)}</td>
                     <td>${displayValue(d.bundle)}</td>
-                    <td>${displayValue(d.thick)}</td>
-                    <td>${displayValue(d.width)}</td>
-                    <td>${displayValue(d.length)}</td>
-                    <td>${displayValue(d.pieces)}</td>
-                    <td>${(parseFloat(d.tons) || 0).toFixed(4)}</td>
-                    <td>${kd > 0 ? kd.toFixed(2) : '-'}</td>
-                    <td>${bundling > 0 ? bundling.toFixed(2) : '-'}</td>
-                    <td>${grader > 0 ? grader.toFixed(2) : '-'}</td>
+                    <td class="text-end">${displayValue(d.thick)}</td>
+                    <td class="text-end">${displayValue(d.width)}</td>
+                    <td class="text-end">${displayValue(d.length)}</td>
+                    <td class="text-end">${displayValue(d.pieces)}</td>
+                    <td class="text-end">${(parseFloat(d.tons) || 0).toFixed(4)}</td>
+                    <td class="text-end">${kd > 0 ? kd.toFixed(2) : '-'}</td>
+                    <td class="text-end">${bundling > 0 ? bundling.toFixed(2) : '-'}</td>
+                    <td class="text-end">${grader > 0 ? grader.toFixed(2) : '-'}</td>
                 </tr>`;
         }
 

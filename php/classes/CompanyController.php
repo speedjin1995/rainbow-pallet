@@ -3,25 +3,28 @@ require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../services/CompanyService.php';
 require_once __DIR__ . '/../services/DocumentNumberService.php';
 require_once __DIR__ . '/../services/TableColumnService.php';
+require_once __DIR__ . '/../services/SqlSetupService.php';
 
 class CompanyController extends BaseController {
 
     private $companyService;
     private $documentNumberService;
     private $tableColumnService;
+    private $sqlSetupService;
 
     public function __construct($db) {
         parent::__construct($db);
         $this->companyService = new CompanyService($db, $this->username);
         $this->documentNumberService = new DocumentNumberService($db, $this->username);
         $this->tableColumnService = new TableColumnService($db, $this->username);
+        $this->sqlSetupService = new SqlSetupService($db, $this->username);
     }
 
     /**
      * Document number formats of a company (one row per transaction status)
      */
     public function getDocumentNumbers() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['document_number'])) {
             $this->failed('Unauthorized');
         }
 
@@ -44,7 +47,7 @@ class CompanyController extends BaseController {
      * Save a company's document number formats
      */
     public function saveDocumentNumbers() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['document_number'])) {
             $this->failed('Unauthorized');
         }
 
@@ -67,7 +70,7 @@ class CompanyController extends BaseController {
      * Weighing page table columns of a company (every available column with its visibility, in display order)
      */
     public function getTableColumns() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['table_columns'])) {
             $this->failed('Unauthorized');
         }
 
@@ -90,7 +93,7 @@ class CompanyController extends BaseController {
      * Save the visible Weighing page table columns of a company, in display order
      */
     public function saveTableColumns() {
-        if (!hasModulePermission('Master Data', 'Companies', ['edit'])) {
+        if (!hasModulePermission('Master Data', 'Companies', ['table_columns'])) {
             $this->failed('Unauthorized');
         }
 
@@ -105,6 +108,53 @@ class CompanyController extends BaseController {
             $this->failed($e->getMessage());
         } catch (Exception $e) {
             error_log('Save table columns: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+    }
+
+    /**
+     * SQL accounting username of a company (the password is never returned)
+     */
+    public function getSqlSetup() {
+        if (!hasModulePermission('Master Data', 'Companies', ['sql_configuration'])) {
+            $this->failed('Unauthorized');
+        }
+
+        try {
+            $setup = $this->sqlSetupService->get(intval($this->getRequiredPost('companyId')));
+        } catch (Exception $e) {
+            error_log('Get SQL setup: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+
+        if ($setup === null) {
+            $this->failed('Record not found');
+        }
+        $this->success($setup);
+    }
+
+    /**
+     * Save a company's SQL accounting database, username and password (blank password keeps the saved one)
+     */
+    public function saveSqlSetup() {
+        if (!hasModulePermission('Master Data', 'Companies', ['sql_configuration'])) {
+            $this->failed('Unauthorized');
+        }
+
+        $companyId = intval($this->getRequiredPost('companyId'));
+        $url = $this->getRequiredPost('url');
+        $database = $this->getRequiredPost('database');
+        $username = $this->getRequiredPost('username');
+        // Not trimmed: spaces can be part of a password
+        $password = $_POST['password'] ?? '';
+
+        try {
+            $this->sqlSetupService->save($companyId, $url, $database, $username, $password);
+            $this->success('Updated Successfully!!');
+        } catch (InvalidArgumentException $e) {
+            $this->failed($e->getMessage());
+        } catch (Exception $e) {
+            error_log('Save SQL setup: ' . $e->getMessage());
             $this->failed('Something went wrong');
         }
     }

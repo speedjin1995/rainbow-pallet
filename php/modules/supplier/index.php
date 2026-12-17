@@ -25,6 +25,9 @@ switch ($action) {
     case 'list':
         $controller->handleList();
         break;
+    case 'pull':
+        $controller->handlePull();
+        break;
     default:
         echo json_encode(['status' => 'failed', 'message' => 'Invalid action']);
 }

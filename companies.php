@@ -355,6 +355,49 @@
                                         </div>
                                     </div>
 
+                                    <!-- SQL Configuration Modal -->
+                                    <div class="modal fade" id="sqlSetupModal" tabindex="-1" role="dialog" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header py-2">
+                                                    <h5 class="modal-title"><?=$languageArray['sql_configuration_code'][$language]?> - <span id="sqlSetupCompanyName"></span></h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <input type="hidden" id="sqlSetupCompanyId">
+                                                    <div class="row mb-3">
+                                                        <label for="sqlUrl" class="col-sm-4 col-form-label"><?=$languageArray['api_url_code'][$language]?> *</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" id="sqlUrl" autocomplete="off">
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-3">
+                                                        <label for="sqlDatabase" class="col-sm-4 col-form-label"><?=$languageArray['database_code'][$language]?> *</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" id="sqlDatabase" autocomplete="off">
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-3">
+                                                        <label for="sqlUsername" class="col-sm-4 col-form-label"><?=$languageArray['username_code'][$language]?> *</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="text" class="form-control" id="sqlUsername" autocomplete="off">
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-3">
+                                                        <label for="sqlPassword" class="col-sm-4 col-form-label"><?=$languageArray['password_code'][$language]?> *</label>
+                                                        <div class="col-sm-8">
+                                                            <input type="password" class="form-control" id="sqlPassword" autocomplete="new-password">
+                                                        </div>
+                                                    </div>
+                                                    <div class="hstack gap-2 justify-content-end">
+                                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                        <button type="button" class="btn btn-success" id="submitSqlSetup"><?=$languageArray['submit_code'][$language]?></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="modal fade" id="uploadModal" style="display:none">
                                         <div class="modal-dialog modal-xl" style="max-width: 90%;">
                                             <div class="modal-content">
@@ -459,7 +502,7 @@
                                                                     <th><?=$languageArray['mobile_no_code'][$language]?></th>
                                                                     <th><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></th>
                                                                     <th><?=$languageArray['status_code'][$language]?></th>
-                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Companies', ['edit']), hasModulePermission('Master Data', 'Companies', ['cancelled'])])?></th>
+                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Companies', ['edit']), hasModulePermission('Master Data', 'Companies', ['document_number']), hasModulePermission('Master Data', 'Companies', ['table_columns']), hasModulePermission('Master Data', 'Companies', ['sql_configuration']), hasModulePermission('Master Data', 'Companies', ['cancelled'])])?></th>
                                                                 </tr>
                                                             </thead>
                                                         </table>
@@ -578,7 +621,7 @@ $(function () {
                 data: 'id',
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Companies'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && ['edit', 'document_number', 'table_columns', 'sql_configuration', 'cancelled'].some(p => permissions['Master Data']['Companies'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -592,15 +635,32 @@ $(function () {
                                         <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
                                             <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language]?>
                                         </a>
-                                    </li>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('document_number'))) {
+                            buttons += `
                                     <li>
                                         <a class="dropdown-item" id="documentNumber${data}" onclick="manageDocumentNumbers(${data})">
                                             <i class="ri-file-list-3-fill align-bottom me-2 text-muted"></i> <?=$languageArray['document_number_code'][$language]?>
                                         </a>
-                                    </li>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('table_columns'))) {
+                            buttons += `
                                     <li>
                                         <a class="dropdown-item" id="tableColumn${data}" onclick="manageTableColumns(${data})">
                                             <i class="ri-layout-column-fill align-bottom me-2 text-muted"></i> <?=$languageArray['table_columns_code'][$language]?>
+                                        </a>
+                                    </li>`;
+                        }
+
+                        if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Companies'] && permissions['Master Data']['Companies'].includes('sql_configuration'))) {
+                            buttons += `
+                                    <li>
+                                        <a class="dropdown-item" id="sqlSetup${data}" onclick="manageSqlSetup(${data})">
+                                            <i class="ri-database-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['sql_configuration_code'][$language]?>
                                         </a>
                                     </li>`;
                         }
@@ -955,6 +1015,32 @@ $(function () {
             $('#spinnerLoading').hide();
         });
     });
+
+    $('#submitSqlSetup').on('click', function(){
+        var $btn = $(this);
+
+        if ($('#sqlUrl').val().trim() === '' || $('#sqlDatabase').val().trim() === '' || $('#sqlUsername').val().trim() === '') {
+            toastr["error"]("<?=$languageArray['please_fill_in_the_field_code'][$language]?>", "Failed:");
+            return;
+        }
+
+        $btn.prop('disabled', true);
+        $('#spinnerLoading').show();
+        $.post('php/modules/company/index.php', { action: 'saveSqlSetup', companyId: $('#sqlSetupCompanyId').val(), url: $('#sqlUrl').val(), database: $('#sqlDatabase').val(), username: $('#sqlUsername').val(), password: $('#sqlPassword').val() }, function(data){
+            var obj = JSON.parse(data);
+            if (obj.status === 'success') {
+                $('#sqlSetupModal').modal('hide');
+                toastr["success"](obj.message, "Success:");
+            } else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function(){
+            toastr["error"]("Something went wrong", "Failed:");
+        }).always(function(){
+            $btn.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
+    });
 });
 
 function edit(id){
@@ -1240,6 +1326,37 @@ function loadTableColumnRows(showModal) {
         if (showModal) {
             $('#tableColumnModal').modal('show');
         }
+    }).fail(function(){
+        toastr["error"]("Something went wrong", "Failed:");
+    }).always(function(){
+        $('#spinnerLoading').hide();
+    });
+}
+
+// SQL accounting login of a company; the saved password is never loaded, blank keeps it
+function manageSqlSetup(id) {
+    var company = table.rows().data().toArray().find(function(row){ return row.id == id; });
+
+    $('#sqlSetupCompanyId').val(id);
+    $('#sqlSetupCompanyName').text(company ? company.name : '');
+    $('#spinnerLoading').show();
+    $.post('php/modules/company/index.php', { action: 'getSqlSetup', companyId: id }, function(data){
+        var obj = JSON.parse(data);
+        if (obj.status !== 'success') {
+            toastr["error"](obj.message, "Failed:");
+            return;
+        }
+
+        $('#sqlUrl').val(obj.message.url);
+        $('#sqlDatabase').val(obj.message.database);
+        $('#sqlUsername').val(obj.message.username);
+        $('#sqlPassword').val('');
+        if (obj.message.has_password) {
+            $('#sqlPassword').attr('placeholder', "<?=$languageArray['leave_blank_keep_password_code'][$language]?>");
+        } else {
+            $('#sqlPassword').attr('placeholder', '');
+        }
+        $('#sqlSetupModal').modal('show');
     }).fail(function(){
         toastr["error"]("Something went wrong", "Failed:");
     }).always(function(){

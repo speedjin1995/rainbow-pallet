@@ -387,17 +387,12 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
 
         //Date picker
         $('#fromDateSearch').flatpickr({
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
+            dateFormat: "d-m-Y",
             defaultDate: yesterday
         });
 
         $('#toDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            dateFormat: "d-m-Y H:i:S",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: today
         });
 
@@ -497,7 +492,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
             });
 
             if (selectedIds.length > 0) {
-                if (confirm('Are you sure you want to post to SQL these items?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/goodsReceived/index.php', {
                         action: 'post',
@@ -533,7 +528,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                 }
             } 
             else {
-                if (confirm('Are you sure you want to post to SQL?')) {
+                if (confirm('<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
                     $('#spinnerLoading').show();
                     $.post('php/modules/goodsReceived/index.php', {
                         action: 'post',
@@ -801,18 +796,21 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
 
         returnString += `
         </div>
-        <div class="row mt-2">
-            <div class="col-4">
-                <p><strong class="text-uppercase"><?=$languageArray['total_received_amount_code'][$language]?>:</strong> ${displayWeightMT(row.total_final_weight)}</p>
+        <div class="expand-totals">
+            <div class="expand-total">
+                <span class="expand-total-label"><?=$languageArray['total_received_amount_code'][$language]?></span>
+                <span class="expand-total-value">${displayWeightMT(row.total_final_weight)}</span>
             </div>`;
 
             if (isSADMIN && row.weights && row.weights.length > 0) {
                 returnString += `
-                    <div class="col-4">
-                        <p><strong class="text-uppercase"><?=$languageArray['unit_price_code'][$language]?>:</strong> RM ${displayValue(row.weights[0].unit_price)}</p>
+                    <div class="expand-total">
+                        <span class="expand-total-label"><?=$languageArray['unit_price_code'][$language]?></span>
+                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayValue(row.weights[0].unit_price)}</span>
                     </div>
-                    <div class="col-4">
-                        <p><strong class="text-uppercase"><?=$languageArray['total_price_code'][$language]?>:</strong> RM ${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.total_final_weight)/1000), 2)}</p>
+                    <div class="expand-total">
+                        <span class="expand-total-label"><?=$languageArray['total_price_code'][$language]?></span>
+                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.total_final_weight)/1000), 2)}</span>
                     </div>
                 `;
             }
@@ -829,11 +827,11 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                         <th><?=$languageArray['vehicle_no_code'][$language]?></th>
                         <th><?=$languageArray['transporter_code'][$language]?></th>
                         <th><?=$languageArray['destination_code'][$language]?></th>
-                        <th><?=$languageArray['gross_incoming_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['gross_incoming_code'][$language]?></th>
                         <th><?=$languageArray['incoming_date_code'][$language]?></th>
-                        <th><?=$languageArray['tare_outgoing_code'][$language]?></th>
+                        <th class="text-end"><?=$languageArray['tare_outgoing_code'][$language]?></th>
                         <th><?=$languageArray['outgoing_date_code'][$language]?></th>
-                        <th><?=$languageArray['nett_weight_code'][$language]?></th>`;
+                        <th class="text-end"><?=$languageArray['nett_weight_code'][$language]?></th>`;
                         if (editMode || canIncludePrice) {
                             // "all" keeps the price inputs from collapsing - collapsed cells are copied as HTML, which would duplicate the input ids
                             var priceClass = editMode ? ' class="all"' : '';
@@ -855,15 +853,15 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     returnString += `
                         <tr>
                             <td>${displayValue(weights[i].transaction_id)}</td>
-                            <td>${displayValue(weights[i].delivery_no)}</td>
+                            <td>${displayValue(weights[i].purchase_order)}</td>
                             <td>${displayValue(weights[i].lorry_plate_no1)}</td>
                             <td>${displayValue(weights[i].transporter)}</td>
                             <td>${displayValue(weights[i].destination)}</td>
-                            <td>${displayWeightMT(weights[i].gross_weight1)}</td>
+                            <td class="text-end">${displayWeightMT(weights[i].gross_weight1)}</td>
                             <td>${displayValue(weights[i].gross_weight1_date)}</td>
-                            <td>${displayWeightMT(weights[i].tare_weight1)}</td>
+                            <td class="text-end">${displayWeightMT(weights[i].tare_weight1)}</td>
                             <td>${displayValue(weights[i].tare_weight1_date)}</td>
-                            <td>${displayWeightMT(weights[i].nett_weight1)}</td>`
+                            <td class="text-end">${displayWeightMT(weights[i].nett_weight1)}</td>`
                             if (editMode) {
                                 var existingPrice = parseFloat(weights[i].unit_price);
                                 var hasPrice = !isNaN(existingPrice) && existingPrice > 0;
@@ -897,7 +895,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                                 // stopPropagation: don't let the clicks reach the parent row's expand handler
                                 returnString += `
                                 <td>
-                                    <div class="row g-1 d-flex">`;
+                                    <div class="d-flex flex-nowrap gap-1">`;
 
                                 if (canEditWeight) {
                                     returnString += `
@@ -1123,7 +1121,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     <tr>
                         <td><input type="checkbox" class="gr-checkbox" value="${w.id}"></td>
                         <td>${displayValue(w.transaction_id)}</td>
-                        <td>${displayValue(w.delivery_no)}</td>
+                        <td>${displayValue(w.purchase_order)}</td>
                         <td>${displayValue(w.lorry_plate_no1)}</td>
                         <td>${displayValue(w.transporter)}</td>
                         <td>${displayValue(w.destination)}</td>
@@ -1155,7 +1153,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     alert('Please select at least one GR to post');
                     return;
                 }
-                if (!confirm('Are you sure you want to post to SQL these items?')) {
+                if (!confirm('<?=$languageArray['confirm_post_sql_items_code'][$language]?>')) {
                     return;
                 }
 

@@ -124,7 +124,7 @@ class TableColumnService extends BaseService {
     }
 
     /**
-     * Same columns as getColumns() for the Companies page setup. Null when the user can't access the company.
+     * Same columns as getColumns() for the Companies page setup. Null when the company id is invalid.
      */
     public function getSetup($companyId, $tableName) {
         if (!$this->canAccessCompany($companyId)) {
@@ -230,17 +230,9 @@ class TableColumnService extends BaseService {
         return is_array($setup) ? $setup : [];
     }
 
-    // Same rule as DocumentNumberService: without view_all_companies on Companies, only the user's own companies can be set up
+    // The Companies page lists every company, so any of them can be set up; CompanyController checks the permission
     private function canAccessCompany($companyId) {
-        $companyId = intval($companyId);
-        if ($companyId <= 0) {
-            return false;
-        }
-        if (hasModulePermission('Master Data', 'Companies', ['view_all_companies'])) {
-            return true;
-        }
-        $allowed = array_map('intval', array_merge((array) ($_SESSION['company_ids'] ?? []), [$_SESSION['company_id'] ?? 0]));
-        return in_array($companyId, $allowed, true);
+        return intval($companyId) > 0;
     }
 
     // Runs a write statement

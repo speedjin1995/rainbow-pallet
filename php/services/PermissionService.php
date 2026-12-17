@@ -379,7 +379,21 @@ class PermissionService extends BaseService {
             ['name' => 'post_to_sql', 'modules' => [
                 // ['Payment Voucher', 'Accounting'], 
                 ['Delivery Order', 'Accounting'], 
-                ['Goods Received', 'Accounting'], 
+                ['Goods Received', 'Accounting'],
+            ]],
+            ['name' => 'pull_from_sql', 'modules' => [
+                ['Customer', 'Master Data'],
+                ['Supplier', 'Master Data'],
+                ['Items', 'Master Data'],
+            ]],
+            ['name' => 'document_number', 'modules' => [
+                ['Companies', 'Master Data'],
+            ]],
+            ['name' => 'table_columns', 'modules' => [
+                ['Companies', 'Master Data'],
+            ]],
+            ['name' => 'sql_configuration', 'modules' => [
+                ['Companies', 'Master Data'],
             ]],
             ['name' => 'include_price', 'modules' => [
                 ['Audit Log', 'Reports'], 
