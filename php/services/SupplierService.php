@@ -41,9 +41,34 @@ class SupplierService extends BaseService {
 
         $result = $this->db->query("SELECT * FROM Supplier WHERE status='0'{$q} ORDER BY is_manual DESC, {$columnName} {$sortOrder} LIMIT {$start},{$length}");
 
+        $rows = $result->fetch_all(MYSQLI_ASSOC);
+
+        // Latest SQL post queue entry of the suppliers on this page
+        $queueBySupplier = [];
+        if (count($rows) > 0) {
+            $pageIds = implode(',', array_map('intval', array_column($rows, 'id')));
+            $queueRes = $this->db->query("SELECT record_id, status, message FROM Sql_Post_Queue WHERE id IN (SELECT MAX(id) FROM Sql_Post_Queue WHERE module='Supplier' AND record_id IN ({$pageIds}) GROUP BY record_id)");
+            if ($queueRes) {
+                while ($queueRow = $queueRes->fetch_assoc()) {
+                    $queueBySupplier[(int) $queueRow['record_id']] = $queueRow;
+                }
+            }
+        }
+
         $data = [];
-        while ($row = $result->fetch_assoc()) {
-            $company = searchCompanyById($row['company'], $this->db);
+        $companyCache = [];
+        foreach ($rows as $row) {
+            if (!array_key_exists($row['company'], $companyCache)) {
+                $companyCache[$row['company']] = searchCompanyById($row['company'], $this->db);
+            }
+            $company = $companyCache[$row['company']];
+            $queue = $queueBySupplier[(int) $row['id']] ?? null;
+            $queueStatus = '';
+            $queueMessage = '';
+            if ($queue && $queue['status'] !== 'DONE') {
+                $queueStatus = $queue['status'];
+                $queueMessage = (string) $queue['message'];
+            }
             $data[] = [
                 'id'                  => $row['id'],
                 'company'             => $row['company'],
@@ -65,6 +90,8 @@ class SupplierService extends BaseService {
                 'payment_term_period' => $row['payment_term_period'],
                 'status'              => $row['status'],
                 'is_manual'           => $row['is_manual'],
+                'sql_queue_status'    => $queueStatus,
+                'sql_queue_message'   => $queueMessage,
             ];
         }
 
@@ -74,6 +101,51 @@ class SupplierService extends BaseService {
             'iTotalDisplayRecords' => $totalFiltered,
             'aaData'               => $data,
         ];
+    }
+
+    /**
+     * Ids of the active suppliers not yet in SQL (is_manual = 'Y'), same filters as the list.
+     * $onlyCompany > 0 limits it to that company (users without view_all_companies).
+     */
+    public function getUnpostedIds($companyId, $supplierCode, $supplierName, $onlyCompany) {
+        $sql = "SELECT id FROM Supplier WHERE status='0' AND is_manual='Y'";
+        $types = '';
+        $args = [];
+        if ($onlyCompany > 0) {
+            $companyId = $onlyCompany;
+        }
+        if ($companyId > 0) {
+            $sql .= " AND company=?";
+            $types .= 'i';
+            $args[] = $companyId;
+        }
+        if ($supplierCode !== '') {
+            $sql .= " AND supplier_code LIKE ?";
+            $types .= 's';
+            $args[] = '%' . $supplierCode . '%';
+        }
+        if ($supplierName !== '') {
+            $sql .= " AND name LIKE ?";
+            $types .= 's';
+            $args[] = '%' . $supplierName . '%';
+        }
+        $sql .= " ORDER BY id";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        if ($types !== '') {
+            $stmt->bind_param($types, ...$args);
+        }
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $ids = [];
+        while ($row = $res->fetch_assoc()) {
+            $ids[] = (int) $row['id'];
+        }
+        $stmt->close();
+        return $ids;
     }
 
     public function get($id) {
@@ -108,9 +180,9 @@ class SupplierService extends BaseService {
         if (!empty($f['supplierId'])) {
             $old = $this->get($f['supplierId']);
             
-            $stmt = $this->db->prepare("UPDATE Supplier SET company=?, supplier_code=?, company_reg_no=?, new_reg_no=?, name=?, address_line_1=?, address_line_2=?, address_line_3=?, phone_no=?, fax_no=?, contact_name=?, ic_no=?, tin_no=?, payment_term=?, payment_term_period=?, account_no=?, is_manual='N', modified_by=? WHERE id=?");
+            $stmt = $this->db->prepare("UPDATE Supplier SET company=?, supplier_code=?, company_reg_no=?, new_reg_no=?, name=?, address_line_1=?, address_line_2=?, address_line_3=?, address_line_4=?, postcode=?, city=?, state=?, country=?, phone_no=?, fax_no=?, mobile_no=?, phone_no_2=?, fax_no_2=?, contact_name=?, ic_no=?, tin_no=?, email=?, payment_term=?, payment_term_period=?, account_no=?, is_manual='Y', modified_by=? WHERE id=?");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('ssssssssssssssssss', $f['company'], $f['supplierCode'], $f['companyRegNo'], $f['newRegNo'], $f['companyName'], $f['addressLine1'], $f['addressLine2'], $f['addressLine3'], $f['phoneNo'], $f['faxNo'], $f['contactName'], $f['icNo'], $f['tinNo'], $f['paymentTerm'], $f['paymentTermPeriod'], $f['accountNo'], $this->username, $f['supplierId']);
+            $stmt->bind_param('sssssssssssssssssssssssssss', $f['company'], $f['supplierCode'], $f['companyRegNo'], $f['newRegNo'], $f['companyName'], $f['addressLine1'], $f['addressLine2'], $f['addressLine3'], $f['addressLine4'], $f['postcode'], $f['city'], $f['state'], $f['country'], $f['phoneNo'], $f['faxNo'], $f['mobileNo'], $f['phoneNo2'], $f['faxNo2'], $f['contactName'], $f['icNo'], $f['tinNo'], $f['email'], $f['paymentTerm'], $f['paymentTermPeriod'], $f['accountNo'], $this->username, $f['supplierId']);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $stmt->close();
 
@@ -121,9 +193,9 @@ class SupplierService extends BaseService {
                 $this->updateMasterDataNameValue($old['name'], $f['companyName'], 'Supplier', $old['company']);
             }
         } else {
-            $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, contact_name, ic_no, tin_no, payment_term, payment_term_period, account_no, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Y', ?, ?)");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('ssssssssssssssssss', $f['company'], $f['supplierCode'], $f['companyRegNo'], $f['newRegNo'], $f['companyName'], $f['addressLine1'], $f['addressLine2'], $f['addressLine3'], $f['phoneNo'], $f['faxNo'], $f['contactName'], $f['icNo'], $f['tinNo'], $f['paymentTerm'], $f['paymentTermPeriod'], $f['accountNo'], $this->username, $this->username);
+            $stmt->bind_param('sssssssssssssssssssssssssss', $f['company'], $f['supplierCode'], $f['companyRegNo'], $f['newRegNo'], $f['companyName'], $f['addressLine1'], $f['addressLine2'], $f['addressLine3'], $f['addressLine4'], $f['postcode'], $f['city'], $f['state'], $f['country'], $f['phoneNo'], $f['faxNo'], $f['mobileNo'], $f['phoneNo2'], $f['faxNo2'], $f['contactName'], $f['icNo'], $f['tinNo'], $f['email'], $f['paymentTerm'], $f['paymentTermPeriod'], $f['accountNo'], $this->username, $this->username);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $stmt->close();
         }
@@ -182,7 +254,7 @@ class SupplierService extends BaseService {
                 continue;
             }
 
-            $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, phone_no, fax_no, contact_name, ic_no, tin_no, account_no, payment_term, payment_term_period, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, phone_no, fax_no, contact_name, ic_no, tin_no, account_no, payment_term, payment_term_period, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Y', ?, ?)");
             $stmt->bind_param('sssssssssssssssssss', $company, $code, $regNo, $newRegNo, $name, $addr1, $addr2, $addr3, $addr4, $phone, $fax, $contact, $icNo, $tinNo, $accountNo, $paymentTerm, $paymentTermPeriod, $this->username, $this->username);
             $stmt->execute();
             $stmt->close();
@@ -271,7 +343,7 @@ class SupplierService extends BaseService {
                 $this->db->commit();
                 $result = [
                     'status'  => 'success',
-                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated']) . ' suppliers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated)',
+                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['unchanged']) . ' suppliers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['unchanged'] . ' unchanged)' . ($counts['skipped'] > 0 ? ', ' . $counts['skipped'] . ' skipped (local changes not posted)' : ''),
                 ];
             } catch (Exception $e) {
                 $this->db->rollback();
@@ -294,12 +366,41 @@ class SupplierService extends BaseService {
 
     /**
      * Add or update SQL Account suppliers in the company. SQL returns one row per branch, billing branch first - the first row per code is used.
-     * @return array ['added' => n, 'updated' => n]
+     * Suppliers whose SQL data is the same as the local one are left alone (no update, no log row).
+     * Suppliers with unposted local changes (is_manual='Y') are skipped.
+     * @return array ['added' => n, 'updated' => n, 'unchanged' => n, 'skipped' => n]
      */
     private function upsertSqlSuppliers($rows, $companyId) {
         $added = 0;
         $updated = 0;
+        $unchanged = 0;
+        $skipped = 0;
         $seen = [];
+
+        // Load the company's suppliers once instead of one query per row
+        $existingByCode = [];
+        $stmt = $this->db->prepare("SELECT * FROM Supplier WHERE company=? AND status='0' ORDER BY id");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('i', $companyId);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $res = $stmt->get_result();
+        while ($row = $res->fetch_assoc()) {
+            if (!isset($existingByCode[$row['supplier_code']])) {
+                $existingByCode[$row['supplier_code']] = $row;
+            }
+        }
+        $stmt->close();
+
+        $stmtSqlCode = $this->db->prepare("UPDATE Supplier SET sql_supplier_code=? WHERE id=?");
+        $stmtUpdate = $this->db->prepare("UPDATE Supplier SET name=?, company_reg_no=?, new_reg_no=?, address_line_1=?, address_line_2=?, address_line_3=?, address_line_4=?, postcode=?, city=?, state=?, country=?, phone_no=?, fax_no=?, mobile_no=?, phone_no_2=?, fax_no_2=?, contact_name=?, ic_no=?, tin_no=?, email=?, sql_supplier_code=?, payment_term=COALESCE(?, payment_term), payment_term_period=COALESCE(?, payment_term_period), is_manual='N', modified_by=? WHERE id=?");
+        $stmtInsert = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, name, company_reg_no, new_reg_no, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, sql_supplier_code, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        if (!$stmtSqlCode || !$stmtUpdate || !$stmtInsert) {
+            throw new Exception($this->db->error);
+        }
 
         foreach ($rows as $row) {
             $code = trim((string) ($row['CODE'] ?? ''));
@@ -315,39 +416,330 @@ class SupplierService extends BaseService {
             $addr1   = (string) ($row['ADDRESS1'] ?? '');
             $addr2   = (string) ($row['ADDRESS2'] ?? '');
             $addr3   = (string) ($row['ADDRESS3'] ?? '');
+            $addr4   = (string) ($row['ADDRESS4'] ?? '');
+            $postcode = (string) ($row['POSTCODE'] ?? '');
+            $city     = (string) ($row['CITY'] ?? '');
+            $state    = (string) ($row['STATE'] ?? '');
+            $country  = (string) ($row['COUNTRY'] ?? '');
             $phone   = (string) ($row['PHONE1'] ?? '');
             $fax     = (string) ($row['FAX1'] ?? '');
+            $mobile  = (string) ($row['MOBILE'] ?? '');
+            $phone2  = (string) ($row['PHONE2'] ?? '');
+            $fax2    = (string) ($row['FAX2'] ?? '');
             $contact = (string) ($row['ATTENTION'] ?? '');
+            $regNo    = (string) ($row['BRN'] ?? '');
+            $newRegNo = (string) ($row['BRN2'] ?? '');
+            $icNo     = (string) ($row['IDNO'] ?? '');
+            $tinNo    = (string) ($row['TIN'] ?? '');
+            $email    = (string) ($row['EMAIL'] ?? '');
+            // null = SQL's term is not one we can read: keep the local payment term
+            $term     = $this->parseCreditTerm($row['CREDITTERM'] ?? '');
+            $payTerm   = $term ? $term[0] : null;
+            $payPeriod = $term ? $term[1] : null;
 
-            $stmt = $this->db->prepare("SELECT id, name FROM Supplier WHERE supplier_code=? AND company=? AND status='0'");
-            if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('si', $code, $companyId);
-            if (!$stmt->execute()) throw new Exception($stmt->error);
-            $existing = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
+            $existing = $existingByCode[$code] ?? null;
 
-            if ($existing) {
-                $stmt = $this->db->prepare("UPDATE Supplier SET name=?, address_line_1=?, address_line_2=?, address_line_3=?, phone_no=?, fax_no=?, contact_name=?, is_manual='N', modified_by=? WHERE id=?");
-                if (!$stmt) throw new Exception($this->db->error);
-                $stmt->bind_param('ssssssssi', $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $existing['id']);
-                if (!$stmt->execute()) throw new Exception($stmt->error);
-                $stmt->close();
+            if ($existing && $existing['is_manual'] === 'Y') {
+                // Local changes not posted to SQL yet - do not overwrite them, only remember the SQL code
+                $stmtSqlCode->bind_param('si', $code, $existing['id']);
+                if (!$stmtSqlCode->execute()) {
+                    throw new Exception($stmtSqlCode->error);
+                }
+                $skipped++;
+            } elseif ($existing) {
+                $incoming = [
+                    'name' => $name, 'company_reg_no' => $regNo, 'new_reg_no' => $newRegNo,
+                    'address_line_1' => $addr1, 'address_line_2' => $addr2, 'address_line_3' => $addr3, 'address_line_4' => $addr4,
+                    'postcode' => $postcode, 'city' => $city, 'state' => $state, 'country' => $country,
+                    'phone_no' => $phone, 'fax_no' => $fax, 'mobile_no' => $mobile, 'phone_no_2' => $phone2, 'fax_no_2' => $fax2,
+                    'contact_name' => $contact, 'ic_no' => $icNo, 'tin_no' => $tinNo, 'email' => $email, 'sql_supplier_code' => $code,
+                ];
+                if ($payTerm !== null) {
+                    $incoming['payment_term'] = $payTerm;
+                    $incoming['payment_term_period'] = $payPeriod;
+                }
+                $same = true;
+                foreach ($incoming as $column => $value) {
+                    if ((string) $existing[$column] !== (string) $value) {
+                        $same = false;
+                        break;
+                    }
+                }
+                if ($same) {
+                    $unchanged++;
+                    continue;
+                }
+
+                $stmtUpdate->bind_param('ssssssssssssssssssssssssi', $name, $regNo, $newRegNo, $addr1, $addr2, $addr3, $addr4, $postcode, $city, $state, $country, $phone, $fax, $mobile, $phone2, $fax2, $contact, $icNo, $tinNo, $email, $code, $payTerm, $payPeriod, $this->username, $existing['id']);
+                if (!$stmtUpdate->execute()) {
+                    throw new Exception($stmtUpdate->error);
+                }
 
                 if ($existing['name'] !== $name) {
                     $this->updateMasterDataNameValue($existing['name'], $name, 'Supplier', $companyId);
                 }
                 $updated++;
             } else {
-                $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, name, address_line_1, address_line_2, address_line_3, phone_no, fax_no, contact_name, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                if (!$stmt) throw new Exception($this->db->error);
-                $stmt->bind_param('issssssssss', $companyId, $code, $name, $addr1, $addr2, $addr3, $phone, $fax, $contact, $this->username, $this->username);
-                if (!$stmt->execute()) throw new Exception($stmt->error);
-                $stmt->close();
+                $stmtInsert->bind_param('issssssssssssssssssssssssss', $companyId, $code, $name, $regNo, $newRegNo, $addr1, $addr2, $addr3, $addr4, $postcode, $city, $state, $country, $phone, $fax, $mobile, $phone2, $fax2, $contact, $icNo, $tinNo, $email, $payTerm, $payPeriod, $code, $this->username, $this->username);
+                if (!$stmtInsert->execute()) {
+                    throw new Exception($stmtInsert->error);
+                }
                 $added++;
             }
         }
 
-        return ['added' => $added, 'updated' => $updated];
+        $stmtSqlCode->close();
+        $stmtUpdate->close();
+        $stmtInsert->close();
+
+        return ['added' => $added, 'updated' => $updated, 'unchanged' => $unchanged, 'skipped' => $skipped];
+    }
+
+    /**
+     * SQL Account credit term text -> [payment_term, payment_term_period] as the supplier form stores them.
+     * "30 Days" -> ['Term', '30']; "C.O.D." / "Cash" / "0 Days" -> ['Cash', '']; anything else -> null.
+     * shortcut: reads the term name, not SQL's day count; upgrade if a client uses custom term names.
+     */
+    private function parseCreditTerm($creditTerm) {
+        $creditTerm = trim((string) $creditTerm);
+        if (preg_match('/^(\d+)\s*days?$/i', $creditTerm, $match)) {
+            if ((int) $match[1] === 0) {
+                return ['Cash', ''];
+            }
+            return ['Term', (string) (int) $match[1]];
+        }
+        if (preg_match('/^(c\.?o\.?d\.?|cash)$/i', $creditTerm)) {
+            return ['Cash', ''];
+        }
+        return null;
+    }
+
+    /**
+     * Add or update one supplier in SQL Account. Same as postManyToSql() with a single supplier.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    public function postToSql($id) {
+        $supplier = $this->get($id);
+        if (empty($supplier) || $supplier['status'] != '0') {
+            throw new Exception('Supplier not found');
+        }
+
+        $out = $this->postManyToSql([$supplier], (int) $supplier['company']);
+        return $out['results'][(int) $supplier['id']];
+    }
+
+    /**
+     * Queue suppliers to be posted to SQL by the cron worker (php/cron/sqlPostQueue.php).
+     * A supplier that is already PENDING or PROCESSING is not queued twice.
+     * @return array ['queued' => n, 'skipped' => n]
+     */
+    public function enqueueSqlPost($ids, $username) {
+        $queued = 0;
+        $skipped = 0;
+
+        $this->db->begin_transaction();
+        try {
+            $sel = $this->db->prepare("SELECT company FROM Supplier WHERE id=? AND status='0'");
+            $dup = $this->db->prepare("SELECT id FROM Sql_Post_Queue WHERE module='Supplier' AND record_id=? AND status IN ('PENDING','PROCESSING')");
+            $ins = $this->db->prepare("INSERT INTO Sql_Post_Queue (module, company_id, record_id, created_by) VALUES ('Supplier', ?, ?, ?)");
+            if (!$sel || !$dup || !$ins) throw new Exception($this->db->error);
+
+            foreach ($ids as $id) {
+                $id = (int) $id;
+                $sel->bind_param('i', $id);
+                if (!$sel->execute()) throw new Exception($sel->error);
+                $supplier = $sel->get_result()->fetch_assoc();
+                if (!$supplier) {
+                    $skipped++;
+                    continue;
+                }
+
+                $dup->bind_param('i', $id);
+                if (!$dup->execute()) throw new Exception($dup->error);
+                $dup->store_result();
+                if ($dup->num_rows > 0) {
+                    $skipped++;
+                    continue;
+                }
+
+                $companyId = (int) $supplier['company'];
+                $ins->bind_param('iis', $companyId, $id, $username);
+                if (!$ins->execute()) throw new Exception($ins->error);
+                $queued++;
+            }
+
+            $sel->close();
+            $dup->close();
+            $ins->close();
+            $this->db->commit();
+        } catch (Exception $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+
+        return ['queued' => $queued, 'skipped' => $skipped];
+    }
+
+    /**
+     * Add or update suppliers of one company in SQL Account with a single SQL login (POST {url}/suppliers/batch).
+     * A supplier already in SQL is updated by its SQL code; one SQL does not have yet is created and SQL generates its code.
+     * Logged to Api_Log as PostSupplierBatch. Each posted supplier is marked as in sync (is_manual = 'N').
+     * $suppliers are Supplier rows of $companyId.
+     * @return array ['results' => [supplier id => ['status' => 'success'|'failed', 'message' => ...]], 'unreachable' => true when the whole batch failed (SQL could not be reached or logged in)]
+     */
+    public function postManyToSql($suppliers, $companyId) {
+        $companyId = (int) $companyId;
+
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Supplier SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        $items = [];
+        foreach ($suppliers as $supplier) {
+            // A supplier already in SQL is updated by its SQL code (pulled suppliers older than sql_supplier_code use supplier_code)
+            $sqlCode = trim((string) $supplier['sql_supplier_code']) !== '' ? $supplier['sql_supplier_code'] : $supplier['supplier_code'];
+            $items[] = [
+                'ref'  => (int) $supplier['id'],
+                'code' => (string) $sqlCode,
+                'data' => $this->buildSqlPayload($supplier),
+            ];
+        }
+
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->post('PostSupplierBatch', $login['url'] . '/suppliers/batch', $items, $login);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
+
+        $data = $response['data'];
+        $results = [];
+        $unreachable = false;
+
+        if ($response['httpCode'] === 200 && ($data['status'] ?? '') === 'success') {
+            $byRef = [];
+            foreach ((array) ($data['results'] ?? []) as $item) {
+                $byRef[(int) ($item['ref'] ?? 0)] = $item;
+            }
+
+            foreach ($suppliers as $supplier) {
+                $id   = (int) $supplier['id'];
+                $item = $byRef[$id] ?? null;
+                if ($item === null) {
+                    $results[$id] = ['status' => 'failed', 'message' => 'No result received from SQL'];
+                } elseif (($item['status'] ?? '') !== 'success' || trim((string) ($item['code'] ?? '')) === '') {
+                    $results[$id] = ['status' => 'failed', 'message' => $api->getSqlErrorText($item['reason'] ?? '')];
+                } else {
+                    $results[$id] = $this->applySqlResult($supplier, trim((string) $item['code']), $companyId);
+                }
+            }
+        } else {
+            $unreachable = true;
+            $message = $data['message'] ?? ($response['error'] !== '' ? 'Failed to connect to SQL' : 'Failed to post supplier to SQL');
+            foreach ($suppliers as $supplier) {
+                $results[(int) $supplier['id']] = ['status' => 'failed', 'message' => $message];
+            }
+        }
+
+        $failed = 0;
+        foreach ($results as $result) {
+            if ($result['status'] !== 'success') {
+                $failed++;
+            }
+        }
+        if (is_array($data)) {
+            $responseToLog = json_encode(['status' => $failed === 0 ? 'success' : 'failed'] + $data, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response['raw'];
+        }
+        $api->updateLog($response['logId'], $responseToLog, $response['httpCode'], $response['error']);
+
+        return ['results' => $results, 'unreachable' => $unreachable];
+    }
+
+    /**
+     * SQL Account payload of a local supplier: main fields plus the billing branch
+     */
+    private function buildSqlPayload($supplier) {
+        $main = [
+            'COMPANYNAME' => (string) $supplier['name'],
+            'BRN'         => (string) $supplier['company_reg_no'],
+            'BRN2'        => (string) $supplier['new_reg_no'],
+            'TIN'         => (string) $supplier['tin_no'],
+            'IDNO'        => (string) $supplier['ic_no'],
+        ];
+        $billing = [
+            'BranchType' => 'B',
+            'BranchName' => 'BILLING',
+            'Address1'   => (string) $supplier['address_line_1'],
+            'Address2'   => (string) $supplier['address_line_2'],
+            'Address3'   => (string) $supplier['address_line_3'],
+            'Address4'   => (string) $supplier['address_line_4'],
+            'Postcode'   => (string) $supplier['postcode'],
+            'City'       => (string) $supplier['city'],
+            'State'      => (string) $supplier['state'],
+            'Country'    => (string) $supplier['country'],
+            'Attention'  => (string) $supplier['contact_name'],
+            'Phone1'     => (string) $supplier['phone_no'],
+            'Phone2'     => (string) $supplier['phone_no_2'],
+            'Fax1'       => (string) $supplier['fax_no'],
+            'Fax2'       => (string) $supplier['fax_no_2'],
+            'Mobile'     => (string) $supplier['mobile_no'],
+            'Email'      => (string) $supplier['email'],
+        ];
+
+        return $main + ['billing' => $billing];
+    }
+
+    /**
+     * SQL accepted the supplier under $newCode: mark it in sync locally and move the records that carry the supplier code.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    private function applySqlResult($supplier, $newCode, $companyId) {
+        $oldCode = $supplier['supplier_code'];
+
+        try {
+            $this->db->begin_transaction();
+            if ($newCode !== $oldCode && $this->isDuplicateCode($newCode, $companyId, $supplier['id'])) {
+                throw new Exception('Supplier code ' . $newCode . ' already exists in this company');
+            }
+
+            $stmt = $this->db->prepare("UPDATE Supplier SET supplier_code=?, sql_supplier_code=?, is_manual='N', modified_by=? WHERE id=? AND company=?");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('sssii', $newCode, $newCode, $this->username, $supplier['id'], $companyId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $stmt->close();
+
+            if ($newCode !== $oldCode) {
+                // Weight, Weight_Container and Vehicle carry the supplier code - move them to the SQL code
+                $this->updateMasterDataCodeValue($oldCode, $newCode, 'Supplier', $companyId);
+            }
+            $this->db->commit();
+
+            $message = 'Posted to SQL Successfully';
+            if ($newCode !== $oldCode) {
+                $message = 'Posted to SQL as ' . $newCode;
+            }
+            return ['status' => 'success', 'message' => $message];
+        } catch (Exception $e) {
+            $this->db->rollback();
+            // Remember the SQL code at least, so the next post updates that SQL supplier instead of creating another one
+            $stmt = $this->db->prepare("UPDATE Supplier SET sql_supplier_code=? WHERE id=? AND company=?");
+            if ($stmt) {
+                $stmt->bind_param('sii', $newCode, $supplier['id'], $companyId);
+                $stmt->execute();
+                $stmt->close();
+            }
+            // The supplier is already in SQL under $newCode - keep that in the server log so it can be fixed by hand
+            error_log('Supplier ' . $oldCode . ' posted to SQL as ' . $newCode . ' but local update failed: ' . $e->getMessage());
+            return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $newCode . ' but the local supplier could not be updated. Please contact support.'];
+        }
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {
