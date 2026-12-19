@@ -256,7 +256,7 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
                                                             <div>
                                                                 <h5 class="card-title text-white mb-0"><?=$languageArray['weighing_records_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <div class="dropdown d-inline-block">
                                                                     <button type="button" class="btn btn-info waves-effect waves-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                                                         <i class="ri-layout-column-line align-middle me-1"></i>
@@ -265,20 +265,22 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
                                                                     <div class="dropdown-menu dropdown-menu-end p-2" id="weightColumnMenu"></div>
                                                                 </div>
                                                                 <?php if(hasModulePermission('Reports', 'Production', ['export'])): ?>
-                                                                <button type="button" id="exportPdf" class="btn btn-danger waves-effect waves-light">
-                                                                    <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                                    <?=$languageArray['export_pdf_code'][$language]?>
-                                                                </button>
-                                                                <button type="button" id="exportExcel" class="btn btn-success waves-effect waves-light">
-                                                                    <i class="ri-file-excel-line align-middle me-1"></i>
-                                                                    <?=$languageArray['export_excel_code'][$language]?>
-                                                                </button>
+                                                                <div class="dropdown d-inline-block">
+                                                                    <button type="button" class="btn btn-success waves-effect waves-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-download-2-line align-middle me-1"></i>
+                                                                        <?=$languageArray['export_code'][$language] ?? 'Export'?>
+                                                                    </button>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <li><button type="button" id="exportPdf" class="dropdown-item"><i class="ri-file-pdf-line align-middle me-2 text-muted"></i><?=$languageArray['export_pdf_code'][$language]?></button></li>
+                                                                        <li><button type="button" id="exportExcel" class="dropdown-item"><i class="ri-file-excel-line align-middle me-2 text-muted"></i><?=$languageArray['export_excel_code'][$language]?></button></li>
+                                                                    </ul>
+                                                                </div>
                                                                 <?php endif; ?>
                                                             </div> 
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="weightTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="weightTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -419,17 +421,17 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
     </div>-->
 
     <div class="modal fade" id="prePrintModal">
-        <div class="modal-dialog modal-xl" style="max-width: 90%;">
+        <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <form role="form" id="prePrintForm">
-                    <div class="modal-header bg-gray-dark color-palette">
-                        <h4 class="modal-title"><?=$languageArray['language_code'][$language]?></h4>
+                    <div class="modal-header">
+                        <h5 class="modal-title"><?=$languageArray['language_code'][$language]?></h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="row mb-3">
-                            <label for="prePrint" class="col-sm-4 col-form-label"><?=$languageArray['language_code'][$language]?></label>
-                            <div class="col-sm-8">
+                        <div class="row gx-3 gy-2">
+                            <div class="col-md-6">
+                                <label for="prePrint" class="form-label mb-1"><?=$languageArray['language_code'][$language]?></label>
                                 <div class="input-group">
                                     <div class="col-12">
                                         <select class="form-select select2" id="prePrint" name="prePrint" >
@@ -441,10 +443,8 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="row mb-3" id="printTemplateDisplay">
-                            <label for="printTemplate" class="col-sm-4 col-form-label"><?=$languageArray['print_template_code'][$language]?></label>
-                            <div class="col-sm-8">
+                            <div class="col-md-6" id="printTemplateDisplay">
+                                <label for="printTemplate" class="form-label mb-1"><?=$languageArray['print_template_code'][$language]?></label>
                                 <div class="input-group">
                                     <div class="col-12">
                                         <select class="form-select select2" id="printTemplate" name="printTemplate" >
@@ -454,14 +454,14 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
                                     </div>
                                 </div>
                             </div>
-                        </div>
                             
-                        <input type="hidden" class="form-control" id="isEmptyContainer" name="isEmptyContainer">
-                        <input type="hidden" class="form-control" id="prePrintTransactionStatus" name="prePrintTransactionStatus">
-                        <input type="hidden" class="form-control" id="id" name="id">
+                            <input type="hidden" class="form-control" id="isEmptyContainer" name="isEmptyContainer">
+                            <input type="hidden" class="form-control" id="prePrintTransactionStatus" name="prePrintTransactionStatus">
+                            <input type="hidden" class="form-control" id="id" name="id">
+                        </div>
                     </div>
-                    <div class="modal-footer justify-content-between bg-gray-dark color-palette">
-                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
                         <button type="button" class="btn btn-success" id="submitPrePrint"><?=$languageArray['submit_code'][$language]?></button>
                     </div>
                 </form>
@@ -946,6 +946,7 @@ if (!hasModulePermission('Reports', 'Production', ['view_all_plants'])) {
                 ...dataColumns(tableColumns[columnCompany]),
                 {
                     data: 'id',
+                    orderable: false,
                     responsivePriority: 1,
                     render: function (data, type, row) {
                         if (isSADMIN || (permissions['Reports'] && permissions['Reports']['Production'] && permissions['Reports']['Production'].includes('print'))) {

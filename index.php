@@ -445,17 +445,17 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                     <?php include 'components/trxPortModal/modal.php'; ?>
 
                                     <div class="modal fade" id="cancelModal">
-                                        <div class="modal-dialog modal-xl" style="max-width: 90%;">
+                                        <div class="modal-dialog modal-lg">
                                             <div class="modal-content">
                                                 <form role="form" id="cancelForm">
-                                                    <div class="modal-header bg-gray-dark color-palette">
-                                                        <h4 class="modal-title"><?=$languageArray['cancellation_reason_code'][$language]?></h4>
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title"><?=$languageArray['cancellation_reason_code'][$language]?></h5>
                                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                     </div>
                                                     <div class="modal-body">
-                                                        <div class="row">
-                                                            <div class="form-group">
-                                                                <label><?=$languageArray['cancellation_reason_code'][$language]?> *</label>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-12">
+                                                                <label for="cancelReason" class="form-label mb-1"><?=$languageArray['cancellation_reason_code'][$language]?> <span class="text-danger">*</span></label>
                                                                 <textarea class="form-control" id="cancelReason" name="cancelReason" rows="3"></textarea>
                                                             </div>
                                                             <input type="hidden" class="form-control" id="id" name="id">                                   
@@ -464,8 +464,8 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                             <input type="hidden" class="form-control" id="isMulti" name="isMulti">                                   
                                                         </div>
                                                     </div>
-                                                    <div class="modal-footer justify-content-between bg-gray-dark color-palette">
-                                                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
                                                         <button type="button" class="btn btn-success" id="submitCancel"><?=$languageArray['submit_code'][$language]?></button>
                                                     </div>
                                                 </form>
@@ -487,7 +487,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['previous_records_code'][$language]?> (Lorry)</h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <div class="dropdown d-inline-block">
                                                                     <button type="button" class="btn btn-info waves-effect waves-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                                                         <i class="ri-layout-column-line align-middle me-1"></i>
@@ -504,7 +504,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                                     <?=$languageArray['export_excel_code'][$language]?>
                                                                 </button> -->
                                                                 <?php if(hasPermission('Weighing', 'cancelled')): ?>
-                                                                <button type="button" id="multiDeleteLorry" class="btn btn-warning waves-effect waves-light" >
+                                                                <button type="button" id="multiDeleteLorry" class="btn btn-danger waves-effect waves-light" >
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i>
                                                                     <?=$languageArray['delete_code'][$language]?>
                                                                 </button>
@@ -519,7 +519,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="weightTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="weightTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -549,7 +549,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['pending_empty_container_records_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <div class="dropdown d-inline-block">
                                                                     <button type="button" class="btn btn-info waves-effect waves-light dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                                                         <i class="ri-layout-column-line align-middle me-1"></i>
@@ -558,7 +558,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                                     <div class="dropdown-menu dropdown-menu-end p-2" id="emptyContainerColumnMenu"></div>
                                                                 </div>
                                                                 <?php if(hasPermission('Weighing', 'cancelled')): ?>
-                                                                <button type="button" id="multiDeleteContainer" class="btn btn-warning waves-effect waves-light" >
+                                                                <button type="button" id="multiDeleteContainer" class="btn btn-danger waves-effect waves-light" >
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i>
                                                                     <?=$languageArray['delete_code'][$language]?>
                                                                 </button>
@@ -567,7 +567,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="emptyContainerTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="emptyContainerTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllContainerCheckbox" class="selectAllContainerCheckbox"></th>
@@ -1272,6 +1272,7 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                 { 
                     data: 'id',
                     class: 'action-button',
+                    orderable: false,
                     responsivePriority: 1,
                     render: function (data, type, row) {
                         var transactionKey = row.transaction_status;
@@ -1279,113 +1280,52 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                             transactionKey = 'Port';
                         }
 
-                        var buttons = `<div class="row g-1 d-flex">`;
+                        var items = '';
                         var isSynced = row.synced == 'Y';
+                        var isContainer = 'N';
+                        if (row.weight_type == 'Primer Mover + Container') {
+                            isContainer = 'Y';
+                        }
 
                         if (row.is_cancel == 'Y') {
                             if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('reactivate'))) {
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Reactivate" type="button" id="reactivate${data}" onclick="reactivate(${data})" class="btn btn-success btn-sm">
-                                        <i class="fas fa-undo"></i>
-                                    </button>
-                                </div>`;
+                                items += actionItem(`reactivate${data}`, `reactivate(${data})`, 'ri-arrow-go-back-line', `<?=$languageArray['reactivate_code'][$language] ?? 'Reactivate'?>`);
                             }
-                            return buttons + `</div>`;
+                            return actionMenu(items);
                         }
 
                         if (!isSynced) {
                             if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('edit'))) {
-                                if (row.weight_type == 'Primer Mover + Container'){
-                                    buttons += `
-                                    <div class="col-auto">
-                                        <button title="Edit" type="button" id="edit${data}" onclick="editWeight(${data}, 'Y')" class="btn btn-warning btn-sm">
-                                            <i class="fas fa-pen"></i>
-                                        </button>
-                                    </div>`;
-                                }else{
-                                    buttons += `
-                                    <div class="col-auto">
-                                        <button title="Edit" type="button" id="edit${data}" onclick="editWeight(${data}, 'N')" class="btn btn-warning btn-sm">
-                                            <i class="fas fa-pen"></i>
-                                        </button>
-                                    </div>`;
-                                }
-                            }else {
-                                if (row.is_complete != 'Y'){
-                                    if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('weight_out'))) {
-                                        if (row.weight_type == 'Primer Mover + Container'){
-                                            buttons += `
-                                            <div class="col-auto">
-                                                <button title="Weight Out" type="button" id="edit${data}" onclick="editWeight(${data}, 'Y')" class="btn btn-warning btn-sm">
-                                                    <i class="fa-solid fa-weight-hanging"></i>
-                                                </button>
-                                            </div>`;    
-                                        }else{
-                                            buttons += `
-                                            <div class="col-auto">
-                                                <button title="Weight Out" type="button" id="edit${data}" onclick="editWeight(${data}, 'N')" class="btn btn-warning btn-sm">
-                                                    <i class="fa-solid fa-weight-hanging"></i>
-                                                </button>
-                                            </div>`;  
-                                        }
-                                    }
+                                items += actionItem(`edit${data}`, `editWeight(${data}, '${isContainer}')`, 'ri-pencil-fill', `<?=$languageArray['edit_code'][$language]?>`);
+                            }
+                            else {
+                                if (row.is_complete != 'Y' && (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('weight_out')))) {
+                                    items += actionItem(`edit${data}`, `editWeight(${data}, '${isContainer}')`, 'ri-scales-3-line', `<?=$languageArray['weight_out_code'][$language]?>`);
                                 }
                             }
                         }
 
                         if (transactionKey == 'Port' && !isSynced && (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('edit')))) {
-                            var isContainer = row.weight_type == 'Primer Mover + Container' ? 'Y' : 'N';
-                            buttons += `
-                            <div class="col-auto">
-                                <button title="<?=$languageArray['trx_to_port_code'][$language]?>" type="button" id="trxPort${data}" onclick="openTrxPort(${data}, '${isContainer}')" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-ship"></i>
-                                </button>
-                            </div>`;
+                            items += actionItem(`trxPort${data}`, `openTrxPort(${data}, '${isContainer}')`, 'ri-ship-line', `<?=$languageArray['trx_to_port_code'][$language]?>`);
                         }
 
-                        if (row.weight_type != 'Primer Mover + Container'){
+                        if (row.weight_type != 'Primer Mover + Container') {
                             if (!isSynced && (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('edit')))) {
-                                if (row.transaction_status != 'Purchase' && row.transaction_status != 'Local'){
-                                    buttons += `
-                                    <div class="col-auto">
-                                        <button title="Fill in Customer Side Info" type="button" id="customerSideInfo${data}" onclick="openCustomerSideInfo(${data})" class="btn btn-secondary btn-sm">
-                                            <i class="fas fa-clipboard-list"></i>
-                                        </button>
-                                    </div>`;
+                                if (row.transaction_status != 'Purchase' && row.transaction_status != 'Local') {
+                                    items += actionItem(`customerSideInfo${data}`, `openCustomerSideInfo(${data})`, 'ri-clipboard-line', `<?=$languageArray['fill_in_customer_side_info_code'][$language]?>`);
                                 }
                             }
 
                             if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('print'))) {
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Print" type="button" id="print${data}" onclick="printWeight('${data}', '${row.transaction_status}')" class="btn btn-info btn-sm">
-                                        <i class="fas fa-print"></i>
-                                    </button>
-                                </div>`;
+                                items += actionItem(`print${data}`, `printWeight('${data}', '${row.transaction_status}')`, 'ri-printer-fill', `<?=$languageArray['print_code'][$language]?>`);
                             }
                         }
 
                         if (!isSynced && (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('cancelled')))) {
-                            if (row.weight_type == 'Primer Mover + Container'){
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Delete" type="button" id="delete${data}" onclick="deactivate(${data}, 'Y')" class="btn btn-danger btn-sm">
-                                        <i class="fa fa-times"></i>
-                                    </button>
-                                </div>`;
-                            }else{
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Delete" type="button" id="delete${data}" onclick="deactivate(${data}, 'N')" class="btn btn-danger btn-sm">
-                                        <i class="fa fa-times"></i>
-                                    </button>
-                                </div>`;
-                            }
+                            items += actionItem(`delete${data}`, `deactivate(${data}, '${isContainer}')`, 'ri-delete-bin-fill', `<?=$languageArray['delete_code'][$language]?>`);
                         }
-                            
-                        buttons += `</div>`;
-                        return buttons;
+
+                        return actionMenu(items);
                     }
                 }
             ],
@@ -1428,54 +1368,35 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                 { 
                     data: 'id',
                     class: 'action-button',
+                    orderable: false,
                     responsivePriority: 1,
                     render: function (data, type, row) {
                         var transactionKey = row.transaction_status;
                         if (transactionKey == 'Transfer To Port'){
                             transactionKey = 'Port';
                         }
-                        var buttons = `<div class="row g-1 d-flex">`;
+                        var items = '';
 
                         if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('edit'))) {
-                            if (row.is_complete != 'Y' ){
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Edit" type="button" id="edit${data}" onclick="editWeight(${data}, 'Y')" class="btn btn-warning btn-sm">
-                                        <i class="fas fa-pen"></i>
-                                    </button>
-                                </div>`;
+                            if (row.is_complete != 'Y') {
+                                items += actionItem(`edit${data}`, `editWeight(${data}, 'Y')`, 'ri-pencil-fill', `<?=$languageArray['edit_code'][$language]?>`);
                             }
-                        }else {
-                            if (row.is_complete != 'Y' ){
-                                buttons += `
-                                <div class="col-auto">
-                                    <button title="Weight Out" type="button" id="edit${data}" onclick="editWeight(${data},'Y')" class="btn btn-warning btn-sm">
-                                        <i class="fa-solid fa-weight-hanging"></i>
-                                    </button>
-                                </div>`;
+                        }
+                        else {
+                            if (row.is_complete != 'Y') {
+                                items += actionItem(`edit${data}`, `editWeight(${data}, 'Y')`, 'ri-scales-3-line', `<?=$languageArray['weight_out_code'][$language]?>`);
                             }
                         }
 
                         if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('print'))) {
-                            buttons += `
-                            <div class="col-auto">
-                                <button title="Print" type="button" id="print${data}" onclick="printWeight('${data}', '${row.transaction_status}', 'Y')" class="btn btn-info btn-sm">
-                                    <i class="fas fa-print"></i>
-                                </button>
-                            </div>`;
+                            items += actionItem(`print${data}`, `printWeight('${data}', '${row.transaction_status}', 'Y')`, 'ri-printer-fill', `<?=$languageArray['print_code'][$language]?>`);
                         }
 
                         if (isSADMIN || (permissions['Weighing'] && permissions['Weighing'][transactionKey] && permissions['Weighing'][transactionKey].includes('cancelled'))) {
-                            buttons += `
-                            <div class="col-auto">
-                                <button title="Delete" type="button" id="delete${data}" onclick="deactivate(${data}, 'Y')" class="btn btn-danger btn-sm">
-                                    <i class="fa fa-times"></i>
-                                </button>
-                            </div>`;
+                            items += actionItem(`delete${data}`, `deactivate(${data}, 'Y')`, 'ri-delete-bin-fill', `<?=$languageArray['delete_code'][$language]?>`);
                         }
-                            
-                        buttons += `</div>`;
-                        return buttons;
+
+                        return actionMenu(items);
                     }
                 }
             ]
@@ -1747,6 +1668,23 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
 
         var previewTable = document.getElementById('previewTable');
         previewTable.innerHTML = htmlTable;
+    }
+
+    // Row action menu, same markup as the Master Data screens
+    function actionItem(id, onclick, icon, label) {
+        return `<li><a class="dropdown-item" id="${id}" onclick="${onclick}"><i class="${icon} align-bottom me-2 text-muted"></i> ${label}</a></li>`;
+    }
+
+    function actionMenu(items) {
+        if (!items) {
+            return '';
+        }
+        return `<div class="dropdown d-inline-block">
+                    <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="ri-more-fill align-middle"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                </div>`;
     }
 
     function deactivate(id, isEmptyContainer) {

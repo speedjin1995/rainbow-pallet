@@ -284,7 +284,7 @@ if (!$viewAllCompanies) {
                                                     </div> 
                                                 </div>
                                                 <div class="card-body">
-                                                    <table id="dataTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                    <table id="dataTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                         <thead>
                                                             <tr id="headerRow">
                                                             <!-- Column names will be dynamically updated here -->

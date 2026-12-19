@@ -251,7 +251,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['goods_received_records_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <?php if(hasModulePermission('Accounting', 'Goods Received', ['export'])): ?>
                                                                 <button type="button" id="exportExcel" class="btn btn-success waves-effect waves-light">
                                                                     <i class="ri-file-excel-line align-middle me-1"></i>
@@ -268,7 +268,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="weightTable" class="table table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="weightTable" class="table md-list table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>

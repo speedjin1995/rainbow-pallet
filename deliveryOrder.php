@@ -312,7 +312,7 @@ if ($canEditSawnTimber) {
                                                                 <div>
                                                                     <h5 class="card-title mb-0 text-white"><?=$languageArray['delivery_order_records'][$language]?></h5>
                                                                 </div>
-                                                                <div class="flex-shrink-0">
+                                                                <div class="flex-shrink-0 d-flex gap-2">
                                                                     <?php if (hasModulePermission('Accounting', 'Delivery Order', ['export'])): ?>
                                                                     <button type="button" id="exportExcel" class="btn btn-success waves-effect waves-light">
                                                                         <i class="ri-file-excel-line align-middle me-1"></i>
@@ -329,7 +329,7 @@ if ($canEditSawnTimber) {
                                                             </div>
                                                         </div>
                                                         <div class="card-body">
-                                                            <table id="weightTable" class="table table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                            <table id="weightTable" class="table md-list table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
                                                                 <thead>
                                                                     <tr>
                                                                         <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -447,7 +447,7 @@ if ($canEditSawnTimber) {
                                                     <div>
                                                         <h5 class="card-title mb-0 text-white"><?=$languageArray['do_sawn_timber_code'][$language] ?? 'DO (Sawn Timber)'?></h5>
                                                     </div>
-                                                    <div class="flex-shrink-0">
+                                                    <div class="flex-shrink-0 d-flex gap-2">
                                                         <?php if (hasModulePermission('Accounting', 'Delivery Order', ['export'])): ?>
                                                         <button type="button" id="stExportExcel" class="btn btn-success waves-effect waves-light">
                                                             <i class="ri-file-excel-line align-middle me-1"></i>
@@ -464,7 +464,7 @@ if ($canEditSawnTimber) {
                                                 </div>
                                             </div>
                                             <div class="card-body">
-                                                <table id="sawnTimberTable" class="table table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                <table id="sawnTimberTable" class="table md-list table-expandable table-bordered nowrap table-striped align-middle" style="width:100%">
                                                     <thead>
                                                         <tr>
                                                             <th><input type="checkbox" id="stSelectAllCheckbox"></th>
