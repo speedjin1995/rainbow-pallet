@@ -121,7 +121,7 @@ $categories = $db->query("SELECT DISTINCT category FROM modules ORDER BY categor
                                                         </div>
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="moduleTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="moduleTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>

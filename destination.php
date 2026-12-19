@@ -273,7 +273,7 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="destinationTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="destinationTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -611,6 +611,7 @@ function renderTable(){
             { data: 'description' },
             {
                 data: 'id',
+                orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
                     if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Destination'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Destination'].includes(p)))) {

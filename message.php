@@ -130,7 +130,7 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="messageTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="messageTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><?=$languageArray['message_code_code'][$language] ?></th>
@@ -220,6 +220,7 @@ $(function () {
             { data: 'ne' },
             { 
                 data: 'id',
+                orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
                     if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Translation'] && permissions['Master Data']['Translation'].includes('edit', 'cancelled'))) {

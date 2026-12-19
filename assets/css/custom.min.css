@@ -322,3 +322,27 @@ div.loading{
     gap: 8px 24px;
   }
 }
+
+/* Select2 matches the theme inputs */
+body .select2-container--default .select2-selection--single,
+body .select2-container--default .select2-selection--multiple {
+    border-color: var(--vz-input-border);
+}
+body .select2-container--default.select2-container--focus .select2-selection--multiple,
+body .select2-container--default.select2-container--open .select2-selection--single {
+    border-color: var(--vz-input-focus-border);
+}
+
+/* Standardised list tables (opt-in with class md-list) */
+table.md-list > thead > tr > th.select-checkbox,
+table.md-list > tbody > tr > td.select-checkbox {
+    width: 32px;
+}
+table.md-list > thead > tr > th.sorting_disabled::before,
+table.md-list > thead > tr > th.sorting_disabled::after {
+    display: none;
+}
+table.md-list > tbody > tr > td:empty::after {
+    content: "\2013";
+    color: var(--vz-gray-500, #adb5bd);
+}

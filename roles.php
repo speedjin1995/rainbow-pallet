@@ -81,7 +81,7 @@ while($p = $permissionsResult->fetch_assoc()){
                                             </div>
                                         </div>
                                         <div class="card-body">
-                                            <table id="rolesTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                            <table id="rolesTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                 <thead>
                                                     <tr>
                                                         <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>

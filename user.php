@@ -112,7 +112,7 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
                                             </div>
                                         </div>
                                         <div class="card-body">
-                                            <table id="usersTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                            <table id="usersTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                 <thead>
                                                     <tr>
                                                         <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -380,6 +380,7 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
                 },
                 { 
                     data: 'id',
+                    orderable: false,
                     responsivePriority: 1,
                     render: function ( data, type, row ) {
                         if (isSADMIN || (permissions['User Management'] && permissions['User Management']['User Setup'] && ['edit', 'cancelled', 'reset_password'].some(p => permissions['User Management']['User Setup'].includes(p)))) {

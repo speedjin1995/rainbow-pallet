@@ -476,7 +476,7 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="productTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="productTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -1178,6 +1178,7 @@
                     { data: 'description' },
                     {
                         data: 'id',
+                        orderable: false,
                         responsivePriority: 1,
                         render: function ( data, type, row ) {
                             if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Items'] && ['edit', 'cancelled', 'manage_price'].some(p => permissions['Master Data']['Items'].includes(p)))) {

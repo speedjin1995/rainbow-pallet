@@ -298,7 +298,7 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="vehicleTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="vehicleTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -667,6 +667,7 @@ function renderTable(){
             { data: 'supplier_name' },
             {
                 data: 'id',
+                orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
                     if(row.status == 'Inactive'){

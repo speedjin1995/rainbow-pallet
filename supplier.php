@@ -414,7 +414,7 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="supplierTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="supplierTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -1017,6 +1017,7 @@ function renderTable(){
             },
             { 
                 data: 'id',
+                orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
                     if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Supplier'] && ['edit', 'cancelled', 'post_to_sql'].some(p => permissions['Master Data']['Supplier'].includes(p)))) {
