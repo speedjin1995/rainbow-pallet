@@ -17,6 +17,15 @@ class ApiService extends BaseService {
     }
 
     /**
+     * Log the request to Api_Log and PUT it as JSON to the SQL Connector API.
+     * Returns what send() returns.
+     */
+    public function put($serviceName, $url, $records, $login) {
+        $request = json_encode($records, JSON_UNESCAPED_UNICODE);
+        return $this->send('PUT', $serviceName, $url, $request, $login, $request);
+    }
+
+    /**
      * Log the request to Api_Log and GET from the SQL Connector API.
      * A GET has no body, so $logRequest (e.g. which company was pulled) is what Api_Log records as the request.
      * Returns what send() returns.
@@ -46,9 +55,9 @@ class ApiService extends BaseService {
         ];
         $ch = curl_init($url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        if ($method === 'POST') {
+        if ($method === 'POST' || $method === 'PUT') {
             array_unshift($headers, 'Content-Type: application/json');
-            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         } else {
             curl_setopt($ch, CURLOPT_HTTPGET, true);
@@ -150,7 +159,7 @@ class ApiService extends BaseService {
      * Readable text of a SQL Account COM error, e.g.
      * "(-2147352567, 'Exception occurred.', (0, None, 'Please select shipper.', None, 0, -2147418113), None)" -> "Please select shipper."
      */
-    private function getSqlErrorText($reason) {
+    public function getSqlErrorText($reason) {
         $reason = (string) $reason;
         if (preg_match("/\(0, [^,]*, '((?:[^'\\\\]|\\\\.)*)'/", $reason, $match)) {
             return $match[1];

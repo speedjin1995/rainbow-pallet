@@ -18,6 +18,7 @@
         $companies2 = $db->query("SELECT * FROM Company WHERE status = '0' ORDER BY name ASC");
         $companies3 = $db->query("SELECT * FROM Company WHERE status = '0' ORDER BY name ASC");
     }
+    $countryList = $db->query("SELECT code, name FROM Country ORDER BY name")->fetch_all(MYSQLI_ASSOC);
 ?>
 
 <head>
@@ -171,6 +172,14 @@
                                                                             </div>
                                                                             <div class="col-xxl-12 col-lg-12 mb-3">
                                                                                 <div class="row">
+                                                                                    <label for="sqlCustomerCode" class="col-sm-4 col-form-label"><?=$languageArray['sql_customer_code_code'][$language]?></label>
+                                                                                    <div class="col-sm-8">
+                                                                                        <input type="text" class="form-control" id="sqlCustomerCode" name="sqlCustomerCode" placeholder="<?=$languageArray['sql_customer_code_code'][$language]?>" readonly>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
                                                                                     <label for="companyRegNo" class="col-sm-4 col-form-label"><?=$languageArray['reg_no_code'][$language]?></label>
                                                                                     <div class="col-sm-8">
                                                                                         <div class="row">
@@ -224,27 +233,112 @@
                                                                                     </div>
                                                                                 </div>
                                                                             </div>
-                                                                            <!-- <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="addressLine4" class="col-sm-4 col-form-label">Address Line 4</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="addressLine4" name="addressLine4" placeholder="Address Line 4">
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div> -->
                                                                             <div class="col-xxl-12 col-lg-12 mb-3">
                                                                                 <div class="row">
-                                                                                    <label for="phoneNo" class="col-sm-4 col-form-label"><?=$languageArray['phone_code'][$language]?></label>
+                                                                                    <label for="addressLine4" class="col-sm-4 col-form-label"><?=$languageArray['address_line_code'][$language]?> 4</label>
                                                                                     <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="phoneNo" name="phoneNo" placeholder="<?=$languageArray['phone_code'][$language]?>">
+                                                                                        <input type="text" class="form-control" id="addressLine4" name="addressLine4" placeholder="<?=$languageArray['address_line_code'][$language]?> 4">
                                                                                     </div>
                                                                                 </div>
                                                                             </div>
                                                                             <div class="col-xxl-12 col-lg-12 mb-3">
                                                                                 <div class="row">
-                                                                                    <label for="faxNo" class="col-sm-4 col-form-label"><?=$languageArray['fax_code'][$language]?></label>
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="postcode" class="col-sm-4 col-form-label"><?=$languageArray['postcode_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="postcode" name="postcode" placeholder="<?=$languageArray['postcode_code'][$language]?>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="city" class="col-sm-4 col-form-label"><?=$languageArray['city_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="city" name="city" placeholder="<?=$languageArray['city_code'][$language]?>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="state" class="col-sm-4 col-form-label"><?=$languageArray['state_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="state" name="state" placeholder="<?=$languageArray['state_code'][$language]?>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="country" class="col-sm-4 col-form-label"><?=$languageArray['country_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <select class="form-select select2" id="country" name="country">
+                                                                                            <option value=""></option>
+                                                                                            <?php foreach ($countryList as $rowCountry) { ?>
+                                                                                                <option value="<?=htmlspecialchars($rowCountry['code'])?>"><?=htmlspecialchars($rowCountry['name'])?></option>
+                                                                                            <?php } ?>
+                                                                                        </select>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="phoneNo" class="col-sm-4 col-form-label"><?=$languageArray['phone_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="phoneNo" name="phoneNo" placeholder="<?=$languageArray['phone_code'][$language]?>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="phoneNo2" class="col-sm-4 col-form-label"><?=$languageArray['phone_code'][$language]?> 2</label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="phoneNo2" name="phoneNo2" placeholder="<?=$languageArray['phone_code'][$language]?> 2">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="faxNo" class="col-sm-4 col-form-label"><?=$languageArray['fax_code'][$language]?></label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="faxNo" name="faxNo" placeholder="<?=$languageArray['fax_code'][$language]?>">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div class="col-sm-6">
+                                                                                        <div class="row">
+                                                                                            <label for="faxNo2" class="col-sm-4 col-form-label"><?=$languageArray['fax_code'][$language]?> 2</label>
+                                                                                            <div class="col-sm-8">
+                                                                                                <input type="text" class="form-control" id="faxNo2" name="faxNo2" placeholder="<?=$languageArray['fax_code'][$language]?> 2">
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
+                                                                                    <label for="mobileNo" class="col-sm-4 col-form-label"><?=$languageArray['mobile_no_code'][$language]?></label>
                                                                                     <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="faxNo" name="faxNo" placeholder="<?=$languageArray['fax_code'][$language]?>">
+                                                                                        <input type="text" class="form-control" id="mobileNo" name="mobileNo" placeholder="<?=$languageArray['mobile_no_code'][$language]?>">
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
+                                                                                <div class="row">
+                                                                                    <label for="email" class="col-sm-4 col-form-label"><?=$languageArray['email_code'][$language]?></label>
+                                                                                    <div class="col-sm-8">
+                                                                                        <input type="text" class="form-control" id="email" name="email" placeholder="<?=$languageArray['email_code'][$language]?>">
                                                                                     </div>
                                                                                 </div>
                                                                             </div>
@@ -378,7 +472,14 @@
                                                                 </button>
                                                                 <?php endif; ?>
 
-                                                                <?php if(hasModulePermission('Master Data', 'Customer', ['cancelled'])): ?>
+                                                                <?php if(hasModulePermission('Master Data', 'Customer', ['post_to_sql'])): ?>
+                                                                <button type="button" id="postSqlBulk" class="btn btn-secondary waves-effect waves-light">
+                                                                    <i class="ri-upload-cloud-2-fill align-middle me-1"></i>
+                                                                    <?=$languageArray['post_to_sql_code'][$language]?>
+                                                                </button>
+                                                                <?php endif; ?>
+                                                                
+                                                                                                                                <?php if(hasModulePermission('Master Data', 'Customer', ['cancelled'])): ?>
                                                                 <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i>
                                                                     <?=$languageArray['delete_code'][$language]?>
@@ -604,6 +705,7 @@ $(function () {
         $('#addModal').find('#id').val("");
         $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#customerCode').val("");
+        $('#addModal').find('#sqlCustomerCode').val("");
         $('#addModal').find('#companyName').val("");
         $('#addModal').find('#companyRegNo').val("");
         $('#addModal').find('#newRegNo').val("");
@@ -611,8 +713,16 @@ $(function () {
         $('#addModal').find('#addressLine2').val("");
         $('#addModal').find('#addressLine3').val("");
         $('#addModal').find('#addressLine4').val("");
+        $('#addModal').find('#postcode').val("");
+        $('#addModal').find('#city').val("");
+        $('#addModal').find('#state').val("");
+        $('#addModal').find('#country').val("").trigger('change');
         $('#addModal').find('#phoneNo').val("");
         $('#addModal').find('#faxNo').val("");
+        $('#addModal').find('#mobileNo').val("");
+        $('#addModal').find('#phoneNo2').val("");
+        $('#addModal').find('#faxNo2').val("");
+        $('#addModal').find('#email').val("");
         $('#addModal').find('#contactName').val("");
         $('#addModal').find('#icNo').val("");
         $('#addModal').find('#tinNo').val("");
@@ -673,7 +783,7 @@ $(function () {
     });
 
     $('#pullSql').on('click', function(){
-        if (!confirm('Pull customers from SQL? Existing customers with the same code will be updated.')) {
+        if (!confirm('Pull customers from SQL? Existing customers with the same code will be updated, except those with local changes not posted to SQL.')) {
             return;
         }
 
@@ -694,6 +804,55 @@ $(function () {
         }).fail(function(){
             toastr["error"]("Failed to pull from SQL", "Failed:");
         }).always(function(){
+            button.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
+    });
+
+    // Post To SQL - the ticked customers, or every unposted customer matching the filters when none is ticked
+    $('#postSqlBulk').on('click', function () {
+        var selectedIds = [];
+
+        $("#customerTable tbody input[type='checkbox']").each(function () {
+            if (this.checked) {
+                selectedIds.push($(this).val());
+            }
+        });
+
+        var confirmText = '<?=$languageArray['confirm_post_sql_code'][$language]?>';
+        var type = 'ALL';
+        if (selectedIds.length > 0) {
+            confirmText = '<?=$languageArray['confirm_post_sql_items_code'][$language]?>';
+            type = 'MULTI';
+        }
+        if (!confirm(confirmText)) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        $('#spinnerLoading').show();
+
+        $.post('php/modules/customer/index.php', {
+            action: 'postBulk',
+            type: type,
+            userID: selectedIds,
+            companyId: $('#companySearch').val() || '',
+            customerCode: $('#customerCodeSearch').val() || '',
+            customerName: $('#customerNameSearch').val() || ''
+        }, function (data) {
+            var obj = JSON.parse(data);
+
+            if (obj.status === 'success') {
+                toastr["success"](obj.message, "Success:");
+            } else {
+                toastr["error"](obj.message, "Failed:");
+            }
+            $('#selectAllCheckbox').prop('checked', false);
+            table.ajax.reload();
+        }).fail(function () {
+            toastr["error"]("Failed to post to SQL", "Failed:");
+        }).always(function () {
             button.prop('disabled', false);
             $('#spinnerLoading').hide();
         });
@@ -779,7 +938,22 @@ function renderTable(){
             { data: 'customer_code' },
             { data: 'company_reg_no' },
             { data: 'new_reg_no' },
-            { data: 'name' },
+            {
+                data: 'name',
+                render: function (data, type, row) {
+                    if (type !== 'display') {
+                        return data;
+                    }
+                    if (row.sql_queue_status === 'FAILED') {
+                        var failedTitle = $('<span>').text(row.sql_queue_message || '').html().replace(/"/g, '&quot;');
+                        return data + ' <span class="badge bg-danger" title="' + failedTitle + '"><?=$languageArray['sql_post_failed_code'][$language]?></span>';
+                    }
+                    if (row.sql_queue_status === 'PENDING' || row.sql_queue_status === 'PROCESSING') {
+                        return data + ' <span class="badge bg-warning text-dark"><?=$languageArray['sql_queued_code'][$language]?></span>';
+                    }
+                    return data;
+                }
+            },
             { data: 'address_line_1' },
             { data: 'address_line_2' },
             { data: 'address_line_3' },
@@ -802,7 +976,7 @@ function renderTable(){
                 data: 'id',
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Customer'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Customer'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Customer'] && ['edit', 'cancelled', 'post_to_sql'].some(p => permissions['Master Data']['Customer'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -824,6 +998,15 @@ function renderTable(){
                                     <li>
                                         <a class="dropdown-item remove-item-btn" id="deactivate${data}" onclick="deactivate(${data})">
                                             <i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language]?>
+                                        </a>
+                                    </li>`;
+                        }
+
+                        if (row.is_manual === 'Y' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Customer'] && permissions['Master Data']['Customer'].includes('post_to_sql')))) {
+                            buttons += `
+                                    <li>
+                                        <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
+                                            <i class="ri-upload-cloud-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['post_to_sql_code'][$language]?>
                                         </a>
                                     </li>`;
                         }
@@ -851,14 +1034,28 @@ function edit(id){
             $('#addModal').find('#id').val(obj.message.id);
             $('#addModal').find('#company').val(obj.message.company).trigger('change');
             $('#addModal').find('#customerCode').val(obj.message.customer_code);
+            $('#addModal').find('#sqlCustomerCode').val(obj.message.sql_customer_code);
             $('#addModal').find('#companyName').val(obj.message.name);
             $('#addModal').find('#companyRegNo').val(obj.message.company_reg_no);
             $('#addModal').find('#newRegNo').val(obj.message.new_reg_no);
             $('#addModal').find('#addressLine1').val(obj.message.address_line_1);
             $('#addModal').find('#addressLine2').val(obj.message.address_line_2);
             $('#addModal').find('#addressLine3').val(obj.message.address_line_3);
+            $('#addModal').find('#addressLine4').val(obj.message.address_line_4);
+            $('#addModal').find('#postcode').val(obj.message.postcode);
+            $('#addModal').find('#city').val(obj.message.city);
+            $('#addModal').find('#state').val(obj.message.state);
+            // A country that is not in the pulled list must still show and save
+            if (obj.message.country && $('#addModal #country option[value="' + obj.message.country + '"]').length === 0) {
+                $('#addModal #country').append(new Option(obj.message.country, obj.message.country));
+            }
+            $('#addModal').find('#country').val(obj.message.country).trigger('change');
             $('#addModal').find('#phoneNo').val(obj.message.phone_no);
             $('#addModal').find('#faxNo').val(obj.message.fax_no);
+            $('#addModal').find('#mobileNo').val(obj.message.mobile_no);
+            $('#addModal').find('#phoneNo2').val(obj.message.phone_no_2);
+            $('#addModal').find('#faxNo2').val(obj.message.fax_no_2);
+            $('#addModal').find('#email').val(obj.message.email);
             $('#addModal').find('#contactName').val(obj.message.contact_name);
             $('#addModal').find('#icNo').val(obj.message.ic_no);
             $('#addModal').find('#tinNo').val(obj.message.tin_no);
@@ -890,6 +1087,29 @@ function edit(id){
             $('#spinnerLoading').hide();
             toastr["error"](obj.message, "Failed:");
         }
+        $('#spinnerLoading').hide();
+    });
+}
+
+function postToSql(id){
+    if (!confirm('<?=$languageArray['confirm_post_sql_code'][$language]?>')) {
+        return;
+    }
+
+    $('#spinnerLoading').show();
+    $.post('php/modules/customer/index.php', {action: 'post', id: id}, function(data){
+        var obj = JSON.parse(data);
+
+        if (obj.status === 'success') {
+            toastr["success"](obj.message, "Success:");
+            table.ajax.reload();
+        }
+        else {
+            toastr["error"](obj.message, "Failed:");
+        }
+    }).fail(function(){
+        toastr["error"]("Failed to post to SQL", "Failed:");
+    }).always(function(){
         $('#spinnerLoading').hide();
     });
 }
