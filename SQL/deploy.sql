@@ -4564,3 +4564,406 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELE
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'weight_out_code', 'Weight Out', '出磅', 'Timbang Keluar', 'வெளியேறும் எடை' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'weight_out_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'confirm_post_sql_code', 'Are you sure you want to post to SQL?', '确定要过账到SQL吗？', 'Adakah anda pasti mahu hantar ke SQL?', 'SQL க்கு அனுப்ப விரும்புகிறீர்களா?' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'confirm_post_sql_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'confirm_post_sql_items_code', 'Are you sure you want to post these items to SQL?', '确定要将这些项目过账到SQL吗？', 'Adakah anda pasti mahu hantar item ini ke SQL?', 'இந்த உருப்படிகளை SQL க்கு அனுப்ப விரும்புகிறீர்களா?' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'confirm_post_sql_items_code');
+
+-- 19/12/2026 --
+ALTER TABLE `Customer` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `sql_customer_code` VARCHAR(50) NULL AFTER `customer_code`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
+ALTER TABLE `Customer_Log` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `sql_customer_code` VARCHAR(50) NULL AFTER `customer_code`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
+ALTER TABLE `Supplier` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
+ALTER TABLE `Supplier_Log` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_customer_code_code', 'SQL Customer Code', 'SQL客户编号', 'Kod Pelanggan SQL', 'SQL ग्राहक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_customer_code_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'postcode_code', 'Postcode', '邮政编码', 'Poskod', 'हुलाक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'postcode_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'city_code', 'City', '城市', 'Bandar', 'शहर' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'city_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'state_code', 'State', '州属', 'Negeri', 'राज्य' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'state_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'country_code', 'Country', '国家', 'Negara', 'देश' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'country_code');
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_CUSTOMER` AFTER INSERT ON `Customer` FOR EACH ROW 
+INSERT INTO Customer_Log (
+    customer_id, customer_code, sql_customer_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, is_manual, company, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.customer_code, NEW.sql_customer_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_CUSTOMER` BEFORE UPDATE ON `Customer` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Customer_Log table
+    INSERT INTO Customer_Log (
+        customer_id, customer_code, sql_customer_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, is_manual, company, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.customer_code, NEW.sql_customer_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
+    );
+END
+$$
+DELIMITER ;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_SUPPLIER` AFTER INSERT ON `Supplier` FOR EACH ROW 
+INSERT INTO Supplier_Log (
+    supplier_id, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_SUPPLIER` BEFORE UPDATE ON `Supplier` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Supplier_Log table
+    INSERT INTO Supplier_Log (
+        supplier_id, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
+    );
+END
+$$
+DELIMITER ;
+
+CREATE TABLE IF NOT EXISTS `Country` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(20) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `created_date` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_country_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO `Country` (`code`, `name`) VALUES
+('AF','Afghanistan'),
+('AX','Åland Islands'),
+('AL','Albania'),
+('DZ','Algeria'),
+('AS','American Samoa'),
+('AD','Andorra'),
+('AO','Angola'),
+('AI','Anguilla'),
+('AQ','Antarctica'),
+('AG','Antigua and Barbuda'),
+('AR','Argentina'),
+('AM','Armenia'),
+('AW','Aruba'),
+('AU','Australia'),
+('AT','Austria'),
+('AZ','Azerbaijan'),
+('BS','Bahamas'),
+('BH','Bahrain'),
+('BD','Bangladesh'),
+('BB','Barbados'),
+('BY','Belarus'),
+('BE','Belgium'),
+('BZ','Belize'),
+('BJ','Benin'),
+('BM','Bermuda'),
+('BT','Bhutan'),
+('BO','Bolivia (Plurinational State of)'),
+('BQ','Bonaire, Sint Eustatius and Saba'),
+('BA','Bosnia and Herzegovina'),
+('BW','Botswana'),
+('BV','Bouvet Island'),
+('BR','Brazil'),
+('IO','British Indian Ocean Territory'),
+('BN','Brunei Darussalam'),
+('BG','Bulgaria'),
+('BF','Burkina Faso'),
+('BI','Burundi'),
+('CV','Cabo Verde'),
+('KH','Cambodia'),
+('CM','Cameroon'),
+('CA','Canada'),
+('KY','Cayman Islands'),
+('CF','Central African Republic'),
+('TD','Chad'),
+('CL','Chile'),
+('CN','China'),
+('CX','Christmas Island'),
+('CC','Cocos (Keeling) Islands'),
+('CO','Colombia'),
+('KM','Comoros'),
+('CG','Congo (Republic of the)'),
+('CD','Congo (Democratic Republic of the)'),
+('CK','Cook Islands'),
+('CR','Costa Rica'),
+('CI','Côte d''Ivoire'),
+('HR','Croatia'),
+('CU','Cuba'),
+('CW','Curaçao'),
+('CY','Cyprus'),
+('CZ','Czech Republic'),
+('DK','Denmark'),
+('DJ','Djibouti'),
+('DM','Dominica'),
+('DO','Dominican Republic'),
+('EC','Ecuador'),
+('EG','Egypt'),
+('SV','El Salvador'),
+('GQ','Equatorial Guinea'),
+('ER','Eritrea'),
+('EE','Estonia'),
+('ET','Ethiopia'),
+('FK','Falkland Islands (Malvinas)'),
+('FO','Faroe Islands'),
+('FJ','Fiji'),
+('FI','Finland'),
+('FR','France'),
+('GF','French Guiana'),
+('PF','French Polynesia'),
+('TF','French Southern Territories'),
+('GA','Gabon'),
+('GM','Gambia'),
+('GE','Georgia'),
+('DE','Germany'),
+('GH','Ghana'),
+('GI','Gibraltar'),
+('GR','Greece'),
+('GL','Greenland'),
+('GD','Grenada'),
+('GP','Guadeloupe'),
+('GU','Guam'),
+('GT','Guatemala'),
+('GG','Guernsey'),
+('GN','Guinea'),
+('GW','Guinea-Bissau'),
+('GY','Guyana'),
+('HT','Haiti'),
+('HM','Heard Island and McDonald Islands'),
+('VA','Vatican City State'),
+('HN','Honduras'),
+('HK','Hong Kong'),
+('HU','Hungary'),
+('IS','Iceland'),
+('IN','India'),
+('ID','Indonesia'),
+('IR','Iran'),
+('IQ','Iraq'),
+('IE','Ireland'),
+('IM','Isle of Man'),
+('IL','Israel'),
+('IT','Italy'),
+('JM','Jamaica'),
+('JP','Japan'),
+('JE','Jersey'),
+('JO','Jordan'),
+('KZ','Kazakhstan'),
+('KE','Kenya'),
+('KI','Kiribati'),
+('KP','Korea (Democratic People''s Republic of)'),
+('KR','Korea (Republic of)'),
+('KW','Kuwait'),
+('KG','Kyrgyzstan'),
+('LA','Lao People''s Democratic Republic'),
+('LV','Latvia'),
+('LB','Lebanon'),
+('LS','Lesotho'),
+('LR','Liberia'),
+('LY','Libya'),
+('LI','Liechtenstein'),
+('LT','Lithuania'),
+('LU','Luxembourg'),
+('MO','Macao'),
+('MK','Macedonia (the former Yugoslav Republic of)'),
+('MG','Madagascar'),
+('MW','Malawi'),
+('MY','Malaysia'),
+('MV','Maldives'),
+('ML','Mali'),
+('MT','Malta'),
+('MH','Marshall Islands'),
+('MQ','Martinique'),
+('MR','Mauritania'),
+('MU','Mauritius'),
+('YT','Mayotte'),
+('MX','Mexico'),
+('FM','Micronesia (Federated States of)'),
+('MD','Moldova (Republic of)'),
+('MC','Monaco'),
+('MN','Mongolia'),
+('ME','Montenegro'),
+('MS','Montserrat'),
+('MA','Morocco'),
+('MZ','Mozambique'),
+('MM','Myanmar'),
+('NA','Namibia'),
+('NR','Nauru'),
+('NP','Nepal'),
+('NL','Netherlands'),
+('NC','New Caledonia'),
+('NZ','New Zealand'),
+('NI','Nicaragua'),
+('NE','Niger'),
+('NG','Nigeria'),
+('NU','Niue'),
+('NF','Norfolk Island'),
+('MP','Northern Mariana Islands'),
+('NO','Norway'),
+('OM','Oman'),
+('PK','Pakistan'),
+('PW','Palau'),
+('PS','Palestine, State of'),
+('PA','Panama'),
+('PG','Papua New Guinea'),
+('PY','Paraguay'),
+('PE','Peru'),
+('PH','Philippines'),
+('PN','Pitcairn'),
+('PL','Poland'),
+('PT','Portugal'),
+('PR','Puerto Rico'),
+('QA','Qatar'),
+('RE','Réunion'),
+('RO','Romania'),
+('RU','Russian Federation'),
+('RW','Rwanda'),
+('BL','Saint Barthélemy'),
+('SH','Saint Helena, Ascension and Tristan da Cunha'),
+('KN','Saint Kitts and Nevis'),
+('LC','Saint Lucia'),
+('MF','Saint Martin (French part)'),
+('PM','Saint Pierre and Miquelon'),
+('VC','Saint Vincent and the Grenadines'),
+('WS','Samoa'),
+('SM','San Marino'),
+('ST','Sao Tome and Principe'),
+('SA','Saudi Arabia'),
+('SN','Senegal'),
+('RS','Serbia'),
+('SC','Seychelles'),
+('SL','Sierra Leone'),
+('SG','Singapore'),
+('SX','Sint Maarten (Dutch part)'),
+('SK','Slovakia'),
+('SI','Slovenia'),
+('SB','Solomon Islands'),
+('SO','Somalia'),
+('ZA','South Africa'),
+('GS','South Georgia and the South Sandwich Islands'),
+('SS','South Sudan'),
+('ES','Spain'),
+('LK','Sri Lanka'),
+('SD','Sudan'),
+('SR','Suriname'),
+('SJ','Svalbard and Jan Mayen'),
+('SZ','Swaziland'),
+('SE','Sweden'),
+('CH','Switzerland'),
+('SY','Syrian Arab Republic'),
+('TW','Taiwan, Province of China'),
+('TJ','Tajikistan'),
+('TZ','Tanzania, United Republic of'),
+('TH','Thailand'),
+('TL','Timor-Leste'),
+('TG','Togo'),
+('TK','Tokelau'),
+('TO','Tonga'),
+('TT','Trinidad and Tobago'),
+('TN','Tunisia'),
+('TR','Turkey'),
+('TM','Turkmenistan'),
+('TC','Turks and Caicos Islands'),
+('TV','Tuvalu'),
+('UG','Uganda'),
+('UA','Ukraine'),
+('AE','United Arab Emirates'),
+('GB','United Kingdom of Great Britain and Northern Ireland'),
+('UM','United States Minor Outlying Islands'),
+('US','United States of America'),
+('UY','Uruguay'),
+('UZ','Uzbekistan'),
+('VU','Vanuatu'),
+('VE','Venezuela (Bolivarian Republic of)'),
+('VN','Vietnam'),
+('VG','Virgin Islands (British)'),
+('VI','Virgin Islands (U.S.)'),
+('WF','Wallis and Futuna'),
+('EH','Western Sahara'),
+('YE','Yemen'),
+('ZM','Zambia'),
+('ZW','Zimbabwe')
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+CREATE TABLE IF NOT EXISTS `Sql_Post_Queue` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `module` varchar(30) NOT NULL,
+  `company_id` int(11) NOT NULL,
+  `record_id` int(11) NOT NULL,
+  `status` enum('PENDING','PROCESSING','DONE','FAILED') NOT NULL DEFAULT 'PENDING',
+  `attempts` int(11) NOT NULL DEFAULT 0,
+  `message` text DEFAULT NULL,
+  `created_by` varchar(100) DEFAULT NULL,
+  `created_date` datetime NOT NULL DEFAULT current_timestamp(),
+  `processed_date` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sql_post_queue_status` (`module`, `status`, `company_id`),
+  KEY `idx_sql_post_queue_record` (`module`, `record_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE `Customer` ADD INDEX IF NOT EXISTS `idx_customer_company_code` (`company`, `customer_code`);
+ALTER TABLE `Weight` ADD INDEX IF NOT EXISTS `idx_weight_company_customer_code` (`company_id`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_weight_company_customer_name` (`company_id`, `customer_name`);
+ALTER TABLE `Weight_Container` ADD INDEX IF NOT EXISTS `idx_wc_company_customer_code` (`company_id`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_wc_company_customer_name` (`company_id`, `customer_name`);
+ALTER TABLE `Vehicle` ADD INDEX IF NOT EXISTS `idx_vehicle_company_customer_code` (`company`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_vehicle_company_customer_name` (`company`, `customer_name`);
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_queued_code', 'Queued', '排队中', 'Dalam Baris', 'लाइनमा' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_queued_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_post_failed_code', 'Post failed', '过账失败', 'Pos gagal', 'पोस्ट असफल' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_post_failed_code');
+
+ALTER TABLE `Supplier` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`;
+ALTER TABLE `Supplier_Log` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_SUPPLIER` AFTER INSERT ON `Supplier` FOR EACH ROW 
+INSERT INTO Supplier_Log (
+    supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_SUPPLIER` BEFORE UPDATE ON `Supplier` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Supplier_Log table
+    INSERT INTO Supplier_Log (
+        supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
+    );
+END
+$$
+DELIMITER ;
+
+ALTER TABLE `Supplier` ADD INDEX IF NOT EXISTS `idx_supplier_company_code` (`company`, `supplier_code`);
+ALTER TABLE `Weight` ADD INDEX IF NOT EXISTS `idx_weight_company_supplier_code` (`company_id`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_weight_company_supplier_name` (`company_id`, `supplier_name`);
+ALTER TABLE `Weight_Container` ADD INDEX IF NOT EXISTS `idx_wc_company_supplier_code` (`company_id`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_wc_company_supplier_name` (`company_id`, `supplier_name`);
+ALTER TABLE `Vehicle` ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_code` (`company`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_name` (`company`, `supplier_name`);
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_supplier_code_code', 'SQL Supplier Code', 'SQL供应商编号', 'Kod Pembekal SQL', 'SQL आपूर्तिकर्ता कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_supplier_code_code');
