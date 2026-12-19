@@ -133,99 +133,68 @@
                                         <div class="modal-dialog modal-dialog-scrollable modal-lg">
                                             <div class="modal-content">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_location_code'][$language]?></h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                                                    </button>
+                                                <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language]?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                                                </button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <form role="form" id="locationForm" class="needs-validation" novalidate autocomplete="off">
-                                                        <div class=" row col-12">
-                                                            <div class="col-xxl-12 col-lg-12">
-                                                                <div class="card bg-light">
-                                                                    <div class="card-body">
-                                                                        <div class="row">
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3" <?= !hasModulePermission('Master Data', 'Locations', ['view_all_companies']) ? "style='display:none'" : '' ?>>
-                                                                                <div class="row">
-                                                                                    <label for="company" class="col-sm-4 col-form-label"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-select select2" id="company" name="company" required>
-                                                                                            <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
-                                                                                                <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
-                                                                                            <?php } ?>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="locationCode"class="col-sm-4 col-form-label"><?=$languageArray['location_code_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="locationCode" name="locationCode" placeholder="Location Code" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="locationName" class="col-sm-4 col-form-label"><?=$languageArray['location_name_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="locationName" name="locationName" placeholder="Location Name" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="plant" class="col-sm-4 col-form-label"><?=$languageArray['plant_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select id="plant" name="plant" class="form-select select2" required>
-                                                                                            <option value=""></option>
-                                                                                            <?php while($rowPlant=mysqli_fetch_assoc($plant)){ ?>
-                                                                                                <option value="<?=$rowPlant['id'] ?>"><?=$rowPlant['name'] ?></option>
-                                                                                            <?php } ?>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="weighingCount" class="col-sm-4 col-form-label"><?=$languageArray['weighing_count_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-control" id="weighingCount" name="weighingCount" required>
-                                                                                            <option value="1">1</option>
-                                                                                            <option value="2" selected>2</option>
-                                                                                        </select>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <input type="hidden" class="form-control" id="id" name="id"> 
-                                                                        </div>
-                                                                    </div>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-md-6" <?= !hasModulePermission('Master Data', 'Locations', ['view_all_companies']) ? "style='display:none'" : '' ?>
+                                                                <label for="company" class="form-label mb-1"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <select class="form-select select2" id="company" name="company" required>
+                                                                    <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
+                                                                        <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
+                                                                    <?php } ?>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
                                                                 </div>
                                                             </div>
-                                                        </div>
-                                                        
-                                                        <div class="col-lg-12">
-                                                            <div class="hstack gap-2 justify-content-end">
-                                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                                                                <button type="button" class="btn btn-success" id="submitLocation"><?=$languageArray['submit_code'][$language]?></button>
+                                                            <div class="col-md-6">
+                                                                <label for="locationCode" class="form-label mb-1"><?=$languageArray['location_code_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="locationCode" name="locationCode" placeholder="Location Code" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
+                                                                </div>
                                                             </div>
-                                                        </div><!--end col-->                                                               
+                                                            <div class="col-md-6">
+                                                                <label for="locationName" class="form-label mb-1"><?=$languageArray['location_name_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="locationName" name="locationName" placeholder="Location Name" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="plant" class="form-label mb-1"><?=$languageArray['plant_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <select id="plant" name="plant" class="form-select select2" required>
+                                                                    <option value=""></option>
+                                                                    <?php while($rowPlant=mysqli_fetch_assoc($plant)){ ?>
+                                                                        <option value="<?=$rowPlant['id'] ?>"><?=$rowPlant['name'] ?></option>
+                                                                    <?php } ?>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="weighingCount" class="form-label mb-1"><?=$languageArray['weighing_count_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <select class="form-control" id="weighingCount" name="weighingCount" required>
+                                                                    <option value="1">1</option>
+                                                                    <option value="2" selected>2</option>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                        <input type="hidden" class="form-control" id="id" name="id">
                                                     </form>
                                                 </div>
-                                            </div><!-- /.modal-content -->
-                                        </div><!-- /.modal-dialog -->
-                                    </div><!-- /.modal -->
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                    <button type="button" class="btn btn-success" id="submitLocation"><?=$languageArray['submit_code'][$language]?></button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div> <!-- end row-->
 
@@ -537,7 +506,7 @@ $(function () {
         $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#locationCode').val("");
         $('#addModal').find('#locationName').val("");
-        $('#addModal').find('#plant').val("");
+        $('#addModal').find('#plant').val("").trigger('change');
         $('#addModal').find('#weighingCount').val("2");
 
         // Remove Validation Error Message
@@ -612,12 +581,12 @@ function renderTable(){
                             buttons += `
                                     <li>
                                         <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
-                                            <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> Edit Location
+                                            <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language]?>
                                         </a>
                                     </li>
                                     <li>
                                         <a class="dropdown-item" id="portSetup${data}" onclick="openPortSetup(${data})">
-                                            <i class="ri-settings-3-line align-bottom me-2 text-muted"></i> Port Setup
+                                            <i class="ri-settings-3-line align-bottom me-2 text-muted"></i> <?=$languageArray['port_setup_code'][$language]?>
                                         </a>
                                     </li>`;
                         }
@@ -626,7 +595,7 @@ function renderTable(){
                             buttons += `
                                     <li>
                                         <a class="dropdown-item remove-item-btn" id="deactivate${data}" onclick="deactivate(${data})">
-                                            <i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> Delete
+                                            <i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language]?>
                                         </a>
                                     </li>`;
                         }
@@ -655,7 +624,7 @@ function edit(id){
             $('#addModal').find('#company').val(obj.message.company).trigger('change');
             $('#addModal').find('#locationCode').val(obj.message.location_code);
             $('#addModal').find('#locationName').val(obj.message.location_name);
-            $('#addModal').find('#plant').val(obj.message.plant_id);
+            $('#addModal').find('#plant').val(obj.message.plant_id).trigger('change');
             $('#addModal').find('#weighingCount').val(obj.message.weighing_count);
 
             // Remove Validation Error Message

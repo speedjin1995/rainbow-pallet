@@ -66,18 +66,15 @@ while($p = $permissionsResult->fetch_assoc()){
                                                 <div>
                                                     <h5 class="card-title mb-0 text-white"><?=$languageArray['role_records_code'][$language]?></h5>
                                                 </div>
-                                                <div class="flex-shrink-0">
+                                                <div class="flex-shrink-0 d-flex gap-2">
                                                     <?php if(hasModulePermission('User Management', 'Role', ['cancelled'])): ?>
-                                                    <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
-                                                        <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                        <?=$languageArray['delete_role_code'][$language]?>
+                                                    <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
+                                                        <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language]?> <span id="selectedCount"></span>
                                                     </button>
                                                     <?php endif; ?>
-
                                                     <?php if(hasModulePermission('User Management', 'Role', ['create'])): ?>
                                                     <button type="button" id="addRole" class="btn btn-success waves-effect waves-light">
-                                                        <i class="ri-add-circle-line align-middle me-1"></i>
-                                                        <?=$languageArray['add_new_role_code'][$language]?>
+                                                        <i class="ri-add-circle-line align-middle me-1"></i> <?=$languageArray['add_new_code'][$language]?>
                                                     </button>
                                                     <?php endif; ?>
                                                 </div>
@@ -90,8 +87,7 @@ while($p = $permissionsResult->fetch_assoc()){
                                                         <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                         <th><?=$languageArray['role_code_code'][$language]?></th>
                                                         <th><?=$languageArray['role_name_code'][$language]?></th>
-                                                        <th><?=$languageArray['status_code'][$language]?></th>
-                                                        <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('User Management', 'Role', ['edit']), hasModulePermission('User Management', 'Role', ['cancelled']), hasModulePermission('User Management', 'Role', ['assign_permissions'])])?></th>
+                                                            <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('User Management', 'Role', ['edit']), hasModulePermission('User Management', 'Role', ['cancelled']), hasModulePermission('User Management', 'Role', ['assign_permissions'])])?></th>
                                                     </tr>
                                                 </thead>
                                             </table>
@@ -115,43 +111,29 @@ while($p = $permissionsResult->fetch_assoc()){
     <div class="modal-dialog modal-dialog-scrollable modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><?=$languageArray['add_new_role_code'][$language]?></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <h5 class="modal-title"><?=$languageArray['add_new_code'][$language]?></h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form id="roleForm" class="needs-validation" novalidate autocomplete="off">
+                    <div class="row gx-3 gy-2">
+                        <div class="col-md-6">
+                            <label for="roleCode" class="form-label mb-1"><?=$languageArray['role_code_code'][$language]?> <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="roleCode" name="roleCode" placeholder="<?=$languageArray['role_code_code'][$language]?>" maxlength="10" required>
+                            <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="roleName" class="form-label mb-1"><?=$languageArray['role_name_code'][$language]?> <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="roleName" name="roleName" placeholder="<?=$languageArray['role_name_code'][$language]?>" maxlength="15" required>
+                            <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
+                        </div>
+                    </div>
                     <input type="hidden" id="roleId" name="roleId">
-                    <div class="card bg-light">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col-12 mb-3">
-                                    <div class="row">
-                                        <label for="roleCode" class="col-sm-4 col-form-label"><?=$languageArray['role_code_code'][$language]?> *</label>
-                                        <div class="col-sm-8">
-                                            <input type="text" class="form-control" id="roleCode" name="roleCode" placeholder="<?=$languageArray['role_code_code'][$language]?>" maxlength="10" required>
-                                            <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <div class="row">
-                                        <label for="roleName" class="col-sm-4 col-form-label"><?=$languageArray['role_name_code'][$language]?> *</label>
-                                        <div class="col-sm-8">
-                                            <input type="text" class="form-control" id="roleName" name="roleName" placeholder="<?=$languageArray['role_name_code'][$language]?>" maxlength="15" required>
-                                            <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-lg-12">
-                        <div class="hstack gap-2 justify-content-end">
-                            <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                            <button type="button" class="btn btn-success" id="submitRole"><?=$languageArray['submit_code'][$language]?></button>
-                        </div>
-                    </div>
                 </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                <button type="button" class="btn btn-success" id="submitRole"><?=$languageArray['submit_code'][$language]?></button>
             </div>
         </div>
     </div>
@@ -213,13 +195,11 @@ while($p = $permissionsResult->fetch_assoc()){
                         <?php endwhile; ?>
                     </div>
                     <?php } ?>
-                    <div class="col-lg-12 mt-3">
-                        <div class="hstack gap-2 justify-content-end">
-                            <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                            <button type="button" class="btn btn-success" id="submitPermissions"><?=$languageArray['submit_code'][$language]?></button>
-                        </div>
-                    </div>
                 </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                <button type="button" class="btn btn-success" id="submitPermissions"><?=$languageArray['submit_code'][$language]?></button>
             </div>
         </div>
     </div>
@@ -271,7 +251,6 @@ $(function () {
             },
             { data: 'role_code' },
             { data: 'role_name' },
-            { data: 'deleted' },
             {
                 data: 'id',
                 orderable: false,
@@ -368,7 +347,7 @@ $(function () {
         $('#addModal').find('#roleCode').val("");
         $('#addModal').find('#roleName').val("");
         $('#addModal .is-invalid').removeClass('is-invalid');
-        $('#addModal .modal-title').text('Add New Role');
+        $('#addModal .modal-title').text('<?=$languageArray['add_new_code'][$language]?>');
         $('#addModal').modal('show');
 
         $('#roleForm').validate({

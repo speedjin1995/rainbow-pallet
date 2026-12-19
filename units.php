@@ -108,56 +108,38 @@
                                         <div class="modal-dialog modal-dialog-scrollable modal-lg">
                                             <div class="modal-content">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?? 'Add New'?></h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                                                    </button>
+                                                <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?? 'Add New'?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                                                </button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <form role="form" id="unitForm" class="needs-validation" novalidate autocomplete="off">
-                                                        <div class=" row col-12">
-                                                            <div class="col-xxl-12 col-lg-12">
-                                                                <div class="card bg-light">
-                                                                    <div class="card-body">
-                                                                        <div class="row">
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3" <?= !hasModulePermission('Master Data', 'Units', ['view_all_companies']) ? "style='display:none'" : '' ?>>
-                                                                                <div class="row">
-                                                                                    <label for="company" class="col-sm-4 col-form-label"><?=$languageArray['company_code'][$language] ?? 'Company'?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-select select2" id="company" name="company" required>
-                                                                                            <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
-                                                                                                <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
-                                                                                            <?php } ?>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="unit"class="col-sm-4 col-form-label"><?=$languageArray['unit_code'][$language] ?? 'Unit'?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="unit" name="unit" placeholder="<?=$languageArray['unit_code'][$language] ?? 'Unit'?>" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <input type="hidden" class="form-control" id="id" name="id">                                                                        
-                                                                        </div>
-                                                                    </div>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-md-6" <?= !hasModulePermission('Master Data', 'Units', ['view_all_companies']) ? "style='display:none'" : '' ?>
+                                                                <label for="company" class="form-label mb-1"><?=$languageArray['company_code'][$language] ?? 'Company'?> <span class="text-danger">*</span></label>
+                                                                <select class="form-select select2" id="company" name="company" required>
+                                                                    <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
+                                                                        <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
+                                                                    <?php } ?>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="unit" class="form-label mb-1"><?=$languageArray['unit_code'][$language] ?? 'Unit'?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="unit" name="unit" placeholder="<?=$languageArray['unit_code'][$language] ?? 'Unit'?>" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div class="col-lg-12">
-                                                            <div class="hstack gap-2 justify-content-end">
-                                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language] ?? 'Close'?></button>
-                                                                <button type="button" class="btn btn-success" id="submitUnit"><?=$languageArray['submit_code'][$language] ?? 'Submit'?></button>
-                                                            </div>
-                                                        </div>                                                               
+                                                        <input type="hidden" class="form-control" id="id" name="id">
                                                     </form>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language] ?? 'Close'?></button>
+                                                    <button type="button" class="btn btn-success" id="submitUnit"><?=$languageArray['submit_code'][$language] ?? 'Submit'?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -226,37 +208,33 @@
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['previous_records_code'][$language] ?? 'Previous Records'?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
-                                                                <?php if(hasModulePermission('Master Data', 'Units', ['download_template'])): ?>
-                                                                <a href="template/Unit_Template.xlsx" download>
-                                                                    <button type="button" id="downloadTemplate" class="btn btn-info waves-effect waves-light">
-                                                                        <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                                        <?=$languageArray['download_template_code'][$language] ?? 'Download Template'?>
+                                                            <div class="flex-shrink-0 d-flex gap-2">
+                                                                <?php if(hasModulePermission('Master Data', 'Units', ['download_template']) || hasModulePermission('Master Data', 'Units', ['upload_excel'])): ?>
+                                                                <div class="dropdown">
+                                                                    <button type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-file-excel-2-line align-middle me-1"></i> <?=$languageArray['import_code'][$language] ?? 'Import'?>
                                                                     </button>
-                                                                </a>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <?php if(hasModulePermission('Master Data', 'Units', ['download_template'])): ?>
+                                                                        <li><a id="downloadTemplate" class="dropdown-item" href="template/Unit_Template.xlsx" download><i class="ri-download-2-line align-middle me-2 text-muted"></i><?=$languageArray['download_template_code'][$language] ?? 'Download Template'?></a></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Units', ['upload_excel'])): ?>
+                                                                        <li><button type="button" id="uploadExcel" class="dropdown-item"><i class="ri-upload-2-line align-middle me-2 text-muted"></i><?=$languageArray['upload_excel_code'][$language] ?? 'Upload Excel'?></button></li>
+                                                                        <?php endif; ?>
+                                                                    </ul>
+                                                                </div>
                                                                 <?php endif; ?>
-
-                                                                <?php if(hasModulePermission('Master Data', 'Units', ['upload_excel'])): ?>
-                                                                <button type="button" id="uploadExcel" class="btn btn-success waves-effect waves-light">
-                                                                    <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                                    <?=$languageArray['upload_excel_code'][$language] ?? 'Upload Excel'?>
-                                                                </button>
-                                                                <?php endif; ?>
-
                                                                 <?php if(hasModulePermission('Master Data', 'Units', ['cancelled'])): ?>
-                                                                <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
-                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                                    <?=$languageArray['delete_code'][$language] ?? 'Delete'?>
+                                                                <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
+                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language] ?? 'Delete'?> <span id="selectedCount"></span>
                                                                 </button>
                                                                 <?php endif; ?>
-
                                                                 <?php if(hasModulePermission('Master Data', 'Units', ['create'])): ?>
                                                                 <button type="button" id="addUnit" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
-                                                                    <i class="ri-add-circle-line align-middle me-1"></i>
-                                                                    <?=$languageArray['add_new_code'][$language] ?? 'Add New'?>
+                                                                    <i class="ri-add-circle-line align-middle me-1"></i> <?=$languageArray['add_new_code'][$language] ?? 'Add New'?>
                                                                 </button>
                                                                 <?php endif; ?>
-                                                            </div> 
+                                                            </div>
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
@@ -266,7 +244,6 @@
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                                     <th><?=$languageArray['company_code'][$language] ?? 'Company'?></th>
                                                                     <th><?=$languageArray['unit_code'][$language] ?? 'Unit'?></th>
-                                                                    <th><?=$languageArray['status_code'][$language] ?? 'Status'?></th>
                                                                     <th><?=$languageArray['action_code'][$language] ?? 'Action'?><?=actionPermissionNote([hasModulePermission('Master Data', 'Units', ['edit']), hasModulePermission('Master Data', 'Units', ['cancelled'])])?></th>
                                                                 </tr>
                                                             </thead>
@@ -539,16 +516,6 @@ function renderTable(){
             },
             { data: 'company_name' },
             { data: 'unit' },
-            {
-                data: 'id',
-                render: function ( data, type, row ) {
-                    if (row.status == '1'){
-                        return '<button title="Reactivate" type="button" id="reactivate'+data+'" onclick="reactivate('+data+')" class="btn btn-warning btn-sm">Reactivate</button>';
-                    }else{
-                        return 'Active';
-                    }
-                }
-            },
             {
                 data: 'id',
                 responsivePriority: 1,

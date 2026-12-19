@@ -49,58 +49,40 @@ $categories = $db->query("SELECT DISTINCT category FROM modules ORDER BY categor
                                         <div class="modal-dialog modal-dialog-scrollable modal-lg">
                                             <div class="modal-content">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title"><?=$languageArray['add_new_code'][$language]?></h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                <h5 class="modal-title"><?=$languageArray['add_new_code'][$language]?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <form role="form" id="moduleForm" class="needs-validation" novalidate autocomplete="off">
-                                                        <div class="row col-12">
-                                                            <div class="col-xxl-12 col-lg-12">
-                                                                <div class="card bg-light">
-                                                                    <div class="card-body">
-                                                                        <div class="row">
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="moduleName" class="col-sm-4 col-form-label"><?=$languageArray['module_name_code'][$language]?> *</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="moduleName" name="moduleName" placeholder="<?=$languageArray['module_name_code'][$language]?>" required>
-                                                                                        <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="moduleCategory" class="col-sm-4 col-form-label"><?=$languageArray['category_code'][$language]?> *</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <div class="input-group">
-                                                                                            <div class="input-group-text">
-                                                                                                <input class="form-check-input mt-0" id="manualCategory" type="checkbox" aria-label="Checkbox for manual category">
-                                                                                            </div>
-                                                                                            <select class="form-select" id="moduleCategory" name="moduleCategory" required>
-                                                                                                <option value="">Select Category</option>
-                                                                                                <?php while($cat = $categories->fetch_assoc()): ?>
-                                                                                                <option value="<?= htmlspecialchars($cat['category']) ?>"><?= htmlspecialchars($cat['category']) ?></option>
-                                                                                                <?php endwhile; ?>
-                                                                                            </select>
-                                                                                            <input type="text" class="form-control" id="moduleCategoryText" name="moduleCategoryText" placeholder="New Category" style="display:none">
-                                                                                        </div>
-                                                                                        <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <input type="hidden" id="moduleId" name="moduleId">
-                                                                        </div>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-12">
+                                                                <label for="moduleName" class="form-label mb-1"><?=$languageArray['module_name_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="moduleName" name="moduleName" placeholder="<?=$languageArray['module_name_code'][$language]?>" required>
+                                                                <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
+                                                            </div>
+                                                            <div class="col-12">
+                                                                <label for="moduleCategory" class="form-label mb-1"><?=$languageArray['category_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <div class="input-group">
+                                                                    <div class="input-group-text">
+                                                                        <input class="form-check-input mt-0" id="manualCategory" type="checkbox" aria-label="Checkbox for manual category">
                                                                     </div>
+                                                                    <select class="form-select" id="moduleCategory" name="moduleCategory" required>
+                                                                        <option value="">Select Category</option>
+                                                                        <?php while($cat = $categories->fetch_assoc()): ?>
+                                                                        <option value="<?= htmlspecialchars($cat['category']) ?>"><?= htmlspecialchars($cat['category']) ?></option>
+                                                                        <?php endwhile; ?>
+                                                                    </select>
+                                                                    <input type="text" class="form-control" id="moduleCategoryText" name="moduleCategoryText" placeholder="New Category" style="display:none">
                                                                 </div>
+                                                                <div class="invalid-feedback"><?=$languageArray['please_fill_in_the_field_code'][$language]?></div>
                                                             </div>
                                                         </div>
-                                                        <div class="col-lg-12">
-                                                            <div class="hstack gap-2 justify-content-end">
-                                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                                                                <button type="button" class="btn btn-success" id="submitModule"><?=$languageArray['submit_code'][$language]?></button>
-                                                            </div>
-                                                        </div>
+                                                        <input type="hidden" id="moduleId" name="moduleId">
                                                     </form>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                    <button type="button" class="btn btn-success" id="submitModule"><?=$languageArray['submit_code'][$language]?></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -119,22 +101,20 @@ $categories = $db->query("SELECT DISTINCT category FROM modules ORDER BY categor
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['module_records_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
-                                                                <?php if(hasModulePermission('User Management', 'Modules', ['cancelled'])): ?>
-                                                                <button type="button" id="multiDelete" class="btn btn-warning waves-effect waves-light">
-                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                                    <?=$languageArray['delete_code'][$language]?>
-                                                                </button>
-                                                                <?php endif; ?>
-
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <?php if(hasModulePermission('User Management', 'Modules', ['create'])): ?>
                                                                 <button type="button" id="insertDefaultModules" class="btn btn-info waves-effect waves-light">
-                                                                    <i class="ri-download-line align-middle me-1"></i>
-                                                                    <?=$languageArray['insert_defaults_code'][$language]?>
+                                                                    <i class="ri-download-line align-middle me-1"></i> <?=$languageArray['insert_defaults_code'][$language]?>
                                                                 </button>
+                                                                <?php endif; ?>
+                                                                <?php if(hasModulePermission('User Management', 'Modules', ['cancelled'])): ?>
+                                                                <button type="button" id="multiDelete" class="btn btn-danger waves-effect waves-light" disabled>
+                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language]?> <span id="selectedCount"></span>
+                                                                </button>
+                                                                <?php endif; ?>
+                                                                <?php if(hasModulePermission('User Management', 'Modules', ['create'])): ?>
                                                                 <button type="button" id="addModule" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
-                                                                    <i class="ri-add-circle-line align-middle me-1"></i>
-                                                                    <?=$languageArray['add_new_code'][$language]?>
+                                                                    <i class="ri-add-circle-line align-middle me-1"></i> <?=$languageArray['add_new_code'][$language]?>
                                                                 </button>
                                                                 <?php endif; ?>
                                                             </div>
@@ -244,7 +224,7 @@ $(function () {
                             buttons += `
                                 <li>
                                     <a class="dropdown-item edit-item-btn" onclick="edit(${data})">
-                                        <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> Edit
+                                        <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language]?>
                                     </a>
                                 </li>`;
                         }
@@ -253,7 +233,7 @@ $(function () {
                             buttons += `
                                 <li>
                                     <a class="dropdown-item remove-item-btn" onclick="deactivate(${data})">
-                                        <i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> Delete
+                                        <i class="ri-delete-bin-fill align-bottom me-2 text-muted"></i> <?=$languageArray['delete_code'][$language]?>
                                     </a>
                                 </li>`;
                         }
@@ -294,7 +274,7 @@ $(function () {
         $('#addModal').find('#moduleCategoryText').val('');
         $('#addModal').find('#manualCategory').prop('checked', false).trigger('change');
         $('#addModal .is-invalid').removeClass('is-invalid');
-        $('#addModal .modal-title').text('Add New Module');
+        $('#addModal .modal-title').text('<?=$languageArray['add_new_code'][$language]?>');
 
         $('#moduleForm').validate({
             errorElement: 'span',
@@ -371,7 +351,7 @@ function edit(id) {
             $('#addModal').find('#manualCategory').prop('checked', false).trigger('change');
             $('#addModal').find('#moduleCategory').val(obj.message.category);
             $('#addModal .is-invalid').removeClass('is-invalid');
-            $('#addModal .modal-title').text('Edit Module');
+            $('#addModal .modal-title').text('<?=$languageArray['edit_code'][$language]?>');
             $('#addModal').modal('show');
         } else {
             toastr["error"](obj.message, "Failed:");

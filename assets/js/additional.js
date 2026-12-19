@@ -72,6 +72,84 @@ function displayPair(code, name) {
     }).join(' - ');
 }
 
+// ─── Table cell helpers (master data lists) ─────────────────────────────────
+
+// Text made safe to put inside HTML; "" when empty
+function escapeHtml(text) {
+    return jQuery('<span>').text(displayValue(text)).html();
+}
+
+// Text made safe for an HTML attribute such as title="..."
+function escapeAttr(text) {
+    return escapeHtml(text).replace(/"/g, '&quot;');
+}
+
+// Grey dash for cells with no data, so blanks don't look like a broken layout
+function emptyCell() {
+    return '<span class="text-muted">–</span>';
+}
+
+// Main value on top, optional grey sub-line underneath
+function stackedCell(main, sub) {
+    if (!main && !sub) {
+        return emptyCell();
+    }
+    if (!main) {
+        return escapeHtml(sub);
+    }
+    var html = '<div>' + escapeHtml(main) + '</div>';
+    if (sub) {
+        html += '<div class="text-muted fs-12">' + escapeHtml(sub) + '</div>';
+    }
+    return html;
+}
+
+// Bold main value with a grey sub-line (e.g. name over code); extraHtml goes after the main value
+function titleCell(main, sub, extraHtml) {
+    var html = '<div class="fw-semibold">' + escapeHtml(main) + (extraHtml || '') + '</div>';
+    if (sub) {
+        html += '<div class="text-muted fs-12">' + escapeHtml(sub) + '</div>';
+    }
+    return html;
+}
+
+// One line per [prefixHtml, value] pair, empty values skipped
+function listCell(items) {
+    var html = items.filter(function (item) {
+        return item[1];
+    }).map(function (item) {
+        return '<div>' + item[0] + escapeHtml(item[1]) + '</div>';
+    }).join('');
+    if (!html) {
+        return emptyCell();
+    }
+    return html;
+}
+
+// Bulk Delete button (#multiDeactivate or #multiDelete): disabled until rows in the list table are ticked, shows the count.
+// The list table is the one whose header holds #selectAllCheckbox.
+// Opt-in: only pages whose Delete button has the <span id="selectedCount"> are changed.
+function updateBulkDelete() {
+    var button = jQuery('#multiDeactivate, #multiDelete');
+    if (!button.length || !jQuery('#selectedCount').length) {
+        return;
+    }
+    var count = jQuery('#selectAllCheckbox').closest('table').find('tbody input[type="checkbox"]:checked').length;
+    button.prop('disabled', count === 0);
+    if (count > 0) {
+        jQuery('#selectedCount').text('(' + count + ')');
+    } else {
+        jQuery('#selectedCount').text('');
+    }
+}
+
+if (window.jQuery) {
+    jQuery(function ($) {
+        $(document).on('change', 'tbody input[type="checkbox"]', updateBulkDelete);
+        $(document).on('draw.dt', updateBulkDelete);
+    });
+}
+
 // Action column permission note (actionPermissionNote() in php/requires/permissions.php).
 // Delegated from body so the icon's tooltip also works on copies DataTables Responsive adds
 // to a collapsed row, not just the one in the column header.

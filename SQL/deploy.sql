@@ -4967,3 +4967,9 @@ ALTER TABLE `Weight_Container` ADD INDEX IF NOT EXISTS `idx_wc_company_supplier_
 ALTER TABLE `Vehicle` ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_code` (`company`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_name` (`company`, `supplier_name`);
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_supplier_code_code', 'SQL Supplier Code', 'SQL供应商编号', 'Kod Pembekal SQL', 'SQL आपूर्तिकर्ता कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_supplier_code_code');
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'general_info_code', 'General Info', '基本信息', 'Maklumat Am', 'सामान्य जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'general_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'contact_info_code', 'Contact Info', '联系信息', 'Maklumat Hubungan', 'सम्पर्क जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'contact_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'tax_id_code', 'Tax / ID', '税务 / 证件', 'Cukai / ID', 'कर / परिचय' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'tax_id_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'payment_info_code', 'Payment Info', '付款信息', 'Maklumat Pembayaran', 'भुक्तानी जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'payment_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'import_code', 'Import', '导入', 'Import', 'आयात' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'import_code');

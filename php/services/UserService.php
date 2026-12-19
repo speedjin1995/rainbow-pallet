@@ -12,7 +12,7 @@ class UserService extends BaseService {
         $length = (int)($post['length'] ?? 10);
         $search = mysqli_real_escape_string($this->db, $post['search']['value'] ?? '');
         $colIndex = $post['order'][0]['column'] ?? 0;
-        $cols = ['id', 'employee_code', 'username', 'name', 'useremail', 'role_name', 'plant_id', 'status'];
+        $cols = ['id', 'name', 'username', 'role_name', 'plant_id', 'status'];
         $orderBy = $cols[$colIndex] ?? 'id';
         $orderDir = ($post['order'][0]['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
 
