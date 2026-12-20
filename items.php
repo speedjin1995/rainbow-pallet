@@ -481,7 +481,6 @@
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                                     <th><?=$languageArray['company_code'][$language] ?? 'Company'?></th>
-                                                                    <th><?=$languageArray['manual_code'][$language] ?? 'Manual'?></th>
                                                                     <th><?=$languageArray['item_code'][$language] ?? 'Item'?></th>
                                                                     <th><?=$languageArray['category_code'][$language] ?? 'Category'?></th>
                                                                     <th><?=$languageArray['description_code'][$language] ?? 'Description'?></th>
@@ -1159,12 +1158,6 @@
                         }
                     },
                     { data: 'company_name' },
-                    {
-                        data: 'is_manual',
-                        render: function (data, type, row) {
-                            return data === 'Y' ? '<span class="badge bg-danger">Yes</span>' : '<span class="badge bg-secondary">No</span>';
-                        }
-                    },
                     {
                         data: 'name',
                         render: function (data, type, row) {

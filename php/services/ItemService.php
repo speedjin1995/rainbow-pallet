@@ -93,7 +93,7 @@ class ItemService extends BaseService {
 
         $this->db->begin_transaction();
 
-        $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, category, uom, description, variance, high, low, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, category, uom, description, variance, high, low, is_manual, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Y', ?)");
         if (!$stmt) {
             throw new Exception($this->db->error);
         }
@@ -753,7 +753,7 @@ class ItemService extends BaseService {
             }
             
             // Insert
-            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, description, category, uom, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, description, category, uom, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, 'Y', ?, ?)");
             $stmt->bind_param('ssssssss', $company, $productCode, $productName, $description, $category, $uom, $this->username, $this->username);
             
             if ($stmt->execute()) {
