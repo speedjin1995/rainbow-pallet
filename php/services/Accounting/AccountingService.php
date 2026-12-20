@@ -31,7 +31,7 @@ abstract class AccountingService extends BaseService {
     /**
      * Send the records to SQL, mark the weighings of every document that SQL accepted as synced
      * (even when others in the batch failed) and log the response.
-     * $idsByNumber = weighing ids per document number (see groupIdsByNumber()).
+     * $idsByNumber = weighing ids per result key (see groupIdsByNumber() and idsForResult()).
      */
     protected function submitToSql($login, $records, $idsByNumber) {
         $api      = new ApiService($this->db, $this->username);
@@ -43,9 +43,10 @@ abstract class AccountingService extends BaseService {
         $postedIds = [];
         foreach ((array) ($result['posted'] ?? []) as $item) {
             if (($item['status'] ?? '') === 'success') {
-                $postedIds = array_merge($postedIds, $idsByNumber[trim((string) ($item[static::API_NUMBER_KEY] ?? ''))] ?? []);
+                $postedIds = array_merge($postedIds, $this->idsForResult($item, $idsByNumber));
             }
         }
+        $postedIds = array_values(array_unique($postedIds));
 
         try {
             $this->markSynced($postedIds);
@@ -80,6 +81,13 @@ abstract class AccountingService extends BaseService {
             throw new Exception('Please set up the SQL Configuration of this company first');
         }
         return $login;
+    }
+
+    /**
+     * Weighing ids behind one SQL result: by default the ids of its document number
+     */
+    protected function idsForResult($item, $idsByNumber) {
+        return $idsByNumber[trim((string) ($item[static::API_NUMBER_KEY] ?? ''))] ?? [];
     }
 
     /**

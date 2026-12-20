@@ -125,8 +125,33 @@ class ApiService extends BaseService {
 
         return [
             'status'  => 'failed',
-            'message' => $data['message'] ?? $failMessage,
+            'message' => $data['message'] ?? $this->getConnectorFailText($response, $failMessage),
         ];
+    }
+
+    /**
+     * Readable reason when the SQL Connector gave no message of its own
+     * (raw response and curl error stay in Api_Log)
+     */
+    private function getConnectorFailText($response, $failMessage) {
+        $httpCode = (int) $response['httpCode'];
+
+        if (strpos((string) $response['raw'], 'ERR_NGROK') !== false) {
+            return $failMessage . ': the SQL Connector is offline. Please start the SQL Connector and ngrok on the SQL Account PC, then try again.';
+        }
+        if ($httpCode === 0) {
+            return $failMessage . ': cannot reach the SQL Connector. Please check it is running and the URL in SQL Configuration is correct.';
+        }
+        if ($httpCode === 401 || $httpCode === 403) {
+            return $failMessage . ': SQL Account login was rejected. Please check the SQL Configuration of this company.';
+        }
+        if ($httpCode === 404) {
+            return $failMessage . ': the SQL Connector does not have this function (HTTP 404). Please check the URL in SQL Configuration or update the SQL Connector.';
+        }
+        if ($httpCode >= 500) {
+            return $failMessage . ': the SQL Connector had an error (HTTP ' . $httpCode . '). Please try again or contact support.';
+        }
+        return $failMessage . ' (HTTP ' . $httpCode . ')';
     }
 
     /**

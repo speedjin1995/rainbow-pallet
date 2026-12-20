@@ -5093,3 +5093,10 @@ $$
 DELIMITER ;
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_product_code_code', 'SQL Item Code', 'SQL物料编号', 'Kod Item SQL', 'SQL वस्तु कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_product_code_code');
+
+ALTER TABLE `Product_Log` CHANGE `action_by` `action_by` VARCHAR(50) NULL;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'item_no_category_code', 'Item has no category', '物品没有类别', 'Item tiada kategori', 'वस्तुको कुनै वर्ग छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'item_no_category_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'category_post_to_sql_off_code', 'Post to SQL is off for category', '该类别未开启过账到SQL', 'Hantar ke SQL dimatikan untuk kategori', 'वर्गको लागि SQL मा पोस्ट बन्द छ' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'category_post_to_sql_off_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'quantity_zero_code', 'Quantity is 0', '数量为0', 'Kuantiti adalah 0', 'परिमाण ० छ' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'quantity_zero_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'project_not_found_code', 'Project not found', '找不到项目', 'Projek tidak dijumpai', 'परियोजना फेला परेन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'project_not_found_code');

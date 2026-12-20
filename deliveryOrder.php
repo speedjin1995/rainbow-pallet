@@ -509,6 +509,9 @@ if ($canEditSawnTimber) {
                                 </div><!-- /.modal-dialog -->
                             </div><!-- /.modal -->
 
+                            <!-- Error modal component -->
+                            <?php include 'components/errorModal/modal.php'; ?>
+
                             <!-- Shared components -->
                             <?php if ($showWeighingModal): ?>
                             <?php include 'components/weighingModal/modal.php'; ?>
@@ -739,7 +742,11 @@ if ($canEditSawnTimber) {
     var issueLabels = {
         customer: <?= json_encode($languageArray['customer_code_not_match_code'][$language] ?? 'Customer code not match') ?>,
         item: <?= json_encode($languageArray['item_code_not_match_code'][$language] ?? 'Item code not match') ?>,
-        price: <?= json_encode($languageArray['need_unit_price_code'][$language] ?? 'Need unit price and total price') ?>
+        price: <?= json_encode($languageArray['need_unit_price_code'][$language] ?? 'Need unit price and total price') ?>,
+        category: <?= json_encode($languageArray['item_no_category_code'][$language] ?? 'Item has no category') ?>,
+        post_to_sql: <?= json_encode($languageArray['category_post_to_sql_off_code'][$language] ?? 'Post to SQL is off for category') ?>,
+        qty: <?= json_encode($languageArray['quantity_zero_code'][$language] ?? 'Quantity is 0') ?>,
+        project: <?= json_encode($languageArray['project_not_found_code'][$language] ?? 'Project not found') ?>
     };
     var expandedWeights = {}; // groupId -> last fetched weighing detail (weights, totalDeliverAmt, purchase_order)
     var updatePriceModes = {}; // groupId -> true while that row's table is in Update Price edit mode
@@ -849,7 +856,7 @@ if ($canEditSawnTimber) {
                             toastr["success"](obj.message, "Success:");
                         } else if (obj.status === 'failed') {
                             $('#spinnerLoading').hide();
-                            toastr["error"](obj.message, "Failed:");
+                            showErrorModal(obj.message);
                         } else {
                             $('#spinnerLoading').hide();
                             toastr["error"]("Something wrong when activate", "Failed:");
@@ -879,7 +886,7 @@ if ($canEditSawnTimber) {
                             toastr["success"](obj.message, "Success:");
                         } else if (obj.status === 'failed') {
                             $('#spinnerLoading').hide();
-                            toastr["error"](obj.message, "Failed:");
+                            showErrorModal(obj.message);
                         } else {
                             $('#spinnerLoading').hide();
                             toastr["error"]("Something wrong when activate", "Failed:");
@@ -1452,7 +1459,7 @@ if ($canEditSawnTimber) {
                         <table class="table table-bordered nowrap table-striped align-middle" style="width:100%" id="doModalTable">
                             <thead>
                                 <tr>
-                                    <th></th>
+                                    <th><input type="checkbox" id="selectAll"></th>
                                     <th><?=$languageArray['transaction_id_code'][$language]?></th>
                                     <th><?=$languageArray['do_no_code'][$language]?></th>
                                     <th><?=$languageArray['vehicle_no_code'][$language]?></th>
@@ -1526,7 +1533,7 @@ if ($canEditSawnTimber) {
                                     toastr["success"](obj.message, "Success:");
                                 } else if (obj.status === 'failed') {
                                     $('#spinnerLoading').hide();
-                                    toastr["error"](obj.message, "Failed:");
+                                    showErrorModal(obj.message);
                                 } else {
                                     $('#spinnerLoading').hide();
                                     toastr["error"]("Something wrong when activate", "Failed:");
@@ -1682,7 +1689,7 @@ if ($canEditSawnTimber) {
                 toastr["success"](obj.message, "Success:");
             } else if (obj.status === 'failed') {
                 sawnTimberTable.ajax.reload(null, false);
-                toastr["error"](obj.message, "Failed:");
+                showErrorModal(obj.message);
             } else {
                 toastr["error"]("Something wrong when activate", "Failed:");
             }
@@ -1878,6 +1885,9 @@ if ($canEditSawnTimber) {
         return returnString;
     }
     </script>
+
+    <!-- Error modal component -->
+    <?php include 'components/errorModal/script.php'; ?>
 
     <?php if ($showWeighingModal): ?>
     <!-- Weighing modal component (after the page script so its Select2 / date picker setup runs last) -->

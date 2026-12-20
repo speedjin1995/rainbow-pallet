@@ -14,7 +14,7 @@ class DeliveryOrderService extends AccountingService {
 
     // SQL Connector API
     const API_SERVICE      = 'PostDeliveryOrder';
-    const API_ENDPOINT     = '/delivery_order';
+    const API_ENDPOINT     = '/delivery_order/no_so';
     const API_NUMBER_KEY   = 'do_number';
     const API_FAIL_MESSAGE = 'Failed to insert';
 
@@ -299,13 +299,14 @@ class DeliveryOrderService extends AccountingService {
         }
 
         $login   = $this->getSqlLogin($rows);
+        $rows    = $this->prepareForPost($rows, 'nett_weight1', 0.001);
         $records = $this->payloadBuilder->fromWeighings($rows);
-        return $this->submitToSql($login, $records, $this->groupIdsByNumber($rows, 'delivery_no', 'id'));
+        return $this->submitToSql($login, $records, $this->idsByEntry($rows, 'id'));
     }
 
     /**
-     * Post sawn timber records to the SQL accounting API: one DO per record (its weighing's delivery_no),
-     * one item line per sawn timber detail. Only unsynced Sales weighings are posted.
+     * Post sawn timber records to the SQL accounting API: one DO per sawn timber detail
+     * (DO number = its weighing's delivery_no). Only unsynced Sales weighings are posted.
      * MULTI = selected sawn timber records, other = every record matching the filters
      */
     public function postSawnTimber($post) {
@@ -322,12 +323,12 @@ class DeliveryOrderService extends AccountingService {
         $rows = $this->fetchAll(
             "SELECT h.record_date, w.id AS weight_id, w.company_id, w.transaction_id, w.transaction_date, w.lorry_plate_no1,
                 w.customer_code, w.customer_name, w.product_code, w.destination, w.transporter_code, w.purchase_order,
-                w.delivery_no, w.unit_price, w.plant_code,
+                w.delivery_no, w.unit_price, w.plant_code, w.project_id,
                 d.lot, d.species, d.thick, d.width, d.length, d.pieces, d.tons
                 FROM Sawn_Timber_Header h
                 JOIN Sawn_Timber_Detail d ON d.header_id = h.id
                 JOIN Weight w ON h.weight_id = w.id
-                WHERE w.transaction_status = 'Sales' AND w.synced = 'N' AND w.is_cancel <> 'Y' AND w.status = '0'"
+                WHERE w.transaction_status = 'Sales' AND w.synced = 'N' AND w.is_cancel <> 'Y' AND w.status = '0' AND w.is_complete = 'Y'"
                 . $scope['sql'] . $filters['sql'] . " ORDER BY h.id ASC, d.id ASC",
             $scope['types'] . $filters['types'],
             array_merge($scope['values'], $filters['values'])
@@ -339,8 +340,122 @@ class DeliveryOrderService extends AccountingService {
 
         $login   = $this->getSqlLogin($rows);
         $rows    = $this->applySawnTimberPrices($rows);
+        $rows    = $this->prepareForPost($rows, 'tons', 1);
         $records = $this->payloadBuilder->fromSawnTimber($rows);
-        return $this->submitToSql($login, $records, $this->groupIdsByNumber($rows, 'delivery_no', 'weight_id'));
+        // A weighing is marked synced once any of its detail DOs posts, so posted details are never sent twice
+        return $this->submitToSql($login, $records, $this->idsByEntry($rows, 'weight_id'));
+    }
+
+    /**
+     * Check every row before anything is sent, so one bad row blocks the whole post and every problem is listed.
+     * Adds to each row: qty_mt, sql_uom, uom_per_mt (item UOM units in 1 MT) and project_code ('----' when none).
+     * $qtyColumn * $toMt = the row's quantity in MT (unit_price is per MT).
+     */
+    private function prepareForPost($rows, $qtyColumn, $toMt) {
+        $uomPerMt = ['KG' => 1000, 'G' => 1000000, 'MT' => 1, 'TON' => 1];
+        $items    = [];
+        $projects = [];
+        $errors   = [];
+
+        foreach ($rows as $i => $row) {
+            $companyId = intval($row['company_id']);
+            $problems  = [];
+            $rows[$i]['sql_uom']    = SqlPayloadBuilder::UOM;
+            $rows[$i]['uom_per_mt'] = 1;
+
+            if (trim((string) ($row['customer_code'] ?? '')) === '') {
+                $problems[] = 'no customer code';
+            }
+
+            $productCode = trim((string) ($row['product_code'] ?? ''));
+            if ($productCode === '') {
+                $problems[] = 'no item code';
+            } else {
+                $key = $companyId . '|' . $productCode;
+                if (!array_key_exists($key, $items)) {
+                    $found = $this->fetchAll(
+                        "SELECT c.category_name, c.post_to_sql, u.unit
+                            FROM Product p
+                            LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
+                            LEFT JOIN Units u ON u.id = p.uom
+                            WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
+                        'si', [$productCode, $companyId]
+                    );
+                    $items[$key] = $found[0] ?? null;
+                }
+                $item = $items[$key];
+                if ($item === null) {
+                    $problems[] = 'item ' . $productCode . ' not found';
+                } else {
+                    if ($item['category_name'] === null) {
+                        $problems[] = 'item ' . $productCode . ' has no category';
+                    } else if ($item['post_to_sql'] !== 'Y') {
+                        $problems[] = 'Post to SQL is off for category ' . $item['category_name'];
+                    }
+                    $uom = strtoupper(trim((string) $item['unit']));
+                    // Weight UOMs are converted from MT; any other UOM is sent as MT, as before
+                    if (isset($uomPerMt[$uom])) {
+                        $rows[$i]['sql_uom']    = $uom;
+                        $rows[$i]['uom_per_mt'] = $uomPerMt[$uom];
+                    }
+                }
+            }
+
+            $qtyMt = (float) ($row[$qtyColumn] ?? 0) * $toMt;
+            $rows[$i]['qty_mt'] = $qtyMt;
+            if ($qtyMt <= 0) {
+                $problems[] = 'quantity is 0';
+            }
+            // unit price > 0 and quantity > 0 also makes the line amount > 0
+            if ((float) ($row['unit_price'] ?? 0) <= 0) {
+                $problems[] = 'no unit price';
+            }
+
+            $rows[$i]['project_code'] = '----';
+            $projectId = intval($row['project_id'] ?? 0);
+            if ($projectId > 0) {
+                if (!array_key_exists($projectId, $projects)) {
+                    $found = $this->fetchAll("SELECT project_code FROM Project WHERE id = ? AND company = ? AND status = 0", 'ii', [$projectId, $companyId]);
+                    $projects[$projectId] = $found[0]['project_code'] ?? null;
+                }
+                if ($projects[$projectId] === null) {
+                    $problems[] = 'project not found';
+                } else {
+                    $rows[$i]['project_code'] = $projects[$projectId];
+                }
+            }
+
+            if (!empty($problems)) {
+                // Sawn timber has several rows per weighing: list each weighing's problems once
+                $errors[$row['transaction_id']] = $row['transaction_id'] . ': ' . implode(', ', $problems);
+            }
+        }
+
+        if (!empty($errors)) {
+            throw new Exception('Cannot post to SQL. ' . implode('; ', $errors));
+        }
+        return $rows;
+    }
+
+    /**
+     * Weighing id behind each DO entry: the payload builder sends one entry per row, in row order
+     */
+    private function idsByEntry($rows, $idColumn) {
+        $idsByEntry = [];
+        foreach ($rows as $row) {
+            $idsByEntry[] = [intval($row[$idColumn])];
+        }
+        return $idsByEntry;
+    }
+
+    /**
+     * DO entries can share a DO number (delivery_no), so a result is matched by its entry index
+     */
+    protected function idsForResult($item, $idsByEntry) {
+        if (!isset($item['index'])) {
+            return [];
+        }
+        return $idsByEntry[intval($item['index'])] ?? [];
     }
 
     /**
@@ -570,12 +685,43 @@ class DeliveryOrderService extends AccountingService {
         if (empty($this->fetchAll("SELECT 1 FROM Customer WHERE customer_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['customer_code'], $group['company_id']]))) {
             $issues[] = 'customer';
         }
-        if (empty($this->fetchAll("SELECT 1 FROM Product WHERE product_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['product_code'], $group['company_id']]))) {
+        // Same item checks as prepareForPost, so the column lists what would block a post
+        $item = $this->fetchAll(
+            "SELECT p.is_manual, c.category_name, c.post_to_sql
+                FROM Product p
+                LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
+                WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
+            'si', [$group['product_code'], $group['company_id']]
+        );
+        if (empty($item) || $item[0]['is_manual'] !== 'N') {
             $issues[] = 'item';
         }
-        foreach ($this->fetchGroupWeights($group, $fromDate, $toDate) as $weight) {
+        // A manual item still gets its category checked, so every problem shows at once
+        if (!empty($item)) {
+            if ($item[0]['category_name'] === null) {
+                $issues[] = 'category';
+            } else if ($item[0]['post_to_sql'] !== 'Y') {
+                $issues[] = 'post_to_sql';
+            }
+        }
+
+        $weights = $this->fetchGroupWeights($group, $fromDate, $toDate);
+        foreach ($weights as $weight) {
             if ((float) ($weight['unit_price'] ?? 0) <= 0) {
                 $issues[] = 'price';
+                break;
+            }
+        }
+        foreach ($weights as $weight) {
+            if ((float) ($weight['nett_weight1'] ?? 0) <= 0) {
+                $issues[] = 'qty';
+                break;
+            }
+        }
+        foreach ($weights as $weight) {
+            $projectId = intval($weight['project_id'] ?? 0);
+            if ($projectId > 0 && empty($this->fetchAll("SELECT 1 FROM Project WHERE id = ? AND company = ? AND status = 0 LIMIT 1", 'ii', [$projectId, $group['company_id']]))) {
+                $issues[] = 'project';
                 break;
             }
         }
