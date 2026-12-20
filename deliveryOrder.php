@@ -748,6 +748,8 @@ if ($canEditSawnTimber) {
         qty: <?= json_encode($languageArray['quantity_zero_code'][$language] ?? 'Quantity is 0') ?>,
         project: <?= json_encode($languageArray['project_not_found_code'][$language] ?? 'Project not found') ?>
     };
+    var postedYes = '<span class="badge bg-success"><?=$languageArray['yes_code'][$language]?></span>';
+    var postedNo = '<span class="badge bg-light text-muted"><?=$languageArray['no_code'][$language]?></span>';
     var expandedWeights = {}; // groupId -> last fetched weighing detail (weights, totalDeliverAmt, purchase_order)
     var updatePriceModes = {}; // groupId -> true while that row's table is in Update Price edit mode
 
@@ -1132,14 +1134,14 @@ if ($canEditSawnTimber) {
         <div class="expand-totals">
             <div class="expand-total">
                 <span class="expand-total-label"><?=$languageArray['total_delivery_amount_code'][$language]?></span>
-                <span class="expand-total-value">${displayWeightMT(row.totalDeliverAmt)}</span>
+                <span class="expand-total-value">${displayWeightUom(row.totalDeliverAmt, row.uom, row.uom_per_mt)}</span>
             </div>`;
 
         if (isSADMIN && row.weights && row.weights.length > 0) {
             returnString += `
             <div class="expand-total">
                 <span class="expand-total-label"><?=$languageArray['unit_price_code'][$language]?></span>
-                <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayValue(row.weights[0].unit_price)}</span>
+                <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayPricePerUom(row.weights[0].unit_price, row.uom_per_mt)}</span>
             </div>
             <div class="expand-total">
                 <span class="expand-total-label"><?=$languageArray['total_price_code'][$language]?></span>
@@ -1164,7 +1166,8 @@ if ($canEditSawnTimber) {
                         <th><?=$languageArray['incoming_date_code'][$language]?></th>
                         <th class="text-end"><?=$languageArray['tare_outgoing_code'][$language]?></th>
                         <th><?=$languageArray['outgoing_date_code'][$language]?></th>
-                        <th class="text-end"><?=$languageArray['nett_weight_code'][$language]?></th>`;
+                        <th class="text-end"><?=$languageArray['nett_weight_code'][$language]?></th>
+                        <th><?=$languageArray['posted_to_sql_code'][$language] ?? 'Posted to SQL'?></th>`;
                         if (editMode || canIncludePrice) {
                             // "all" keeps the price inputs from collapsing - collapsed cells are copied as HTML, which would duplicate the input ids
                             var priceClass = editMode ? ' class="all"' : '';
@@ -1190,15 +1193,16 @@ if ($canEditSawnTimber) {
                             <td>${displayValue(weights[i].lorry_plate_no1)}</td>
                             <td>${displayValue(weights[i].transporter)}</td>
                             <td>${displayValue(weights[i].destination)}</td>
-                            <td class="text-end">${displayWeightMT(weights[i].gross_weight1)}</td>
+                            <td class="text-end">${displayWeightUom(weights[i].gross_weight1, row.uom, row.uom_per_mt)}</td>
                             <td>${displayValue(weights[i].gross_weight1_date)}</td>
-                            <td class="text-end">${displayWeightMT(weights[i].tare_weight1)}</td>
+                            <td class="text-end">${displayWeightUom(weights[i].tare_weight1, row.uom, row.uom_per_mt)}</td>
                             <td>${displayValue(weights[i].tare_weight1_date)}</td>
-                            <td class="text-end">${displayWeightMT(weights[i].nett_weight1)}</td>`
+                            <td class="text-end">${displayWeightUom(weights[i].nett_weight1, row.uom, row.uom_per_mt)}</td>
+                            <td>${weights[i].synced === 'Y' ? postedYes : postedNo}</td>`
                             if (editMode) {
                                 var existingPrice = parseFloat(weights[i].unit_price);
                                 var hasPrice = !isNaN(existingPrice) && existingPrice > 0;
-                                var startValue = hasPrice ? existingPrice.toFixed(2) : '';
+                                var startValue = hasPrice ? displayPricePerUom(existingPrice, row.uom_per_mt) : '';
                                 var startTotal = hasPrice ? displayNumber(existingPrice * (parseFloat(weights[i].nett_weight1) / 1000), 2) : '-';
                                 var isSynced = weights[i].synced === 'Y';
                                 if (isSynced) {
@@ -1211,7 +1215,7 @@ if ($canEditSawnTimber) {
                                 } else {
                                     returnString += `
                                         <td onclick="event.stopPropagation();">
-                                            <input type="number" step="0.01" min="0" class="form-control form-control-sm" style="width: 100px;" id="priceInput${weights[i].id}" data-nett="${weights[i].nett_weight1}" value="${startValue}" oninput="updatePriceRowTotal(${weights[i].id});">
+                                            <input type="number" step="any" min="0" class="form-control form-control-sm" style="width: 100px;" id="priceInput${weights[i].id}" data-nett="${weights[i].nett_weight1}" data-per-mt="${row.uom_per_mt || 1}" value="${startValue}" oninput="updatePriceRowTotal(${weights[i].id});">
                                         </td>
                                         <td id="priceTotal${weights[i].id}" class="text-end">${startTotal}</td>
                                     `;
@@ -1220,7 +1224,7 @@ if ($canEditSawnTimber) {
                                 var unitPrice = parseFloat(weights[i].unit_price);
                                 var hasUnitPrice = !isNaN(unitPrice) && unitPrice > 0;
                                 returnString += `
-                                    <td class="text-end">${hasUnitPrice ? displayNumber(unitPrice, 2) : '-'}</td>
+                                    <td class="text-end">${hasUnitPrice ? displayPricePerUom(unitPrice, row.uom_per_mt) : '-'}</td>
                                     <td class="text-end">${hasUnitPrice ? displayNumber(unitPrice * (parseFloat(weights[i].nett_weight1) / 1000), 2) : '-'}</td>
                                 `;
                             }
@@ -1319,10 +1323,12 @@ if ($canEditSawnTimber) {
         var $input = $('#priceInput' + id);
         var unitPrice = parseFloat($input.val());
         var nett = parseFloat($input.data('nett'));
+        var perMt = parseFloat($input.data('per-mt')) || 1;
         var $total = $('#priceTotal' + id);
 
+        // The input is per item UOM: nett in that UOM = nett / 1000 * perMt
         if (!isNaN(unitPrice) && unitPrice >= 0 && !isNaN(nett)) {
-            $total.text(displayNumber(unitPrice * (nett / 1000), 2));
+            $total.text(displayNumber(unitPrice * (nett / 1000) * perMt, 2));
         } else {
             $total.text('-');
         }
@@ -1350,7 +1356,12 @@ if ($canEditSawnTimber) {
                     return; // already has a value (existing price or typed by the user) - don't override
                 }
                 if (suggestion && suggestion.unitPrice !== null && suggestion.unitPrice !== undefined) {
-                    $input.val(parseFloat(suggestion.unitPrice).toFixed(2));
+                    // Item / party prices are per the item's UOM; an existing weighing price is per MT
+                    if (suggestion.source === 'existing') {
+                        $input.val(displayPricePerUom(suggestion.unitPrice, $input.data('per-mt')));
+                    } else {
+                        $input.val(displayPricePerUom(suggestion.unitPrice, 1));
+                    }
                     updatePriceRowTotal(id);
                 }
             });
@@ -1376,7 +1387,9 @@ if ($canEditSawnTimber) {
             if (isNaN(unitPrice) || unitPrice < 0) {
                 return;
             }
-            prices.push({ id: w.id, unitPrice: unitPrice });
+            // Typed per item UOM, saved per MT
+            var perMt = parseFloat($input.data('per-mt')) || 1;
+            prices.push({ id: w.id, unitPrice: Math.round(unitPrice * perMt * 100) / 100 });
         });
 
         if (!prices.length) {

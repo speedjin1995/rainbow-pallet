@@ -65,6 +65,28 @@ function displayWeightMT(value, decimals) {
     return (decimals === undefined ? mt : mt.toFixed(decimals)) + ' MT';
 }
 
+// KG weight shown in an item's UOM (perMt = UOM units in 1 MT, e.g. 3000 KG -> "3000 KG"); MT when no UOM
+function displayWeightUom(value, uom, perMt, decimals) {
+    if (!uom || !perMt) {
+        return displayWeightMT(value, decimals);
+    }
+    var weight = parseFloat(value);
+    if (isNaN(weight)) {
+        return '';
+    }
+    var qty = parseFloat((weight / 1000 * perMt).toFixed(6));
+    return (decimals === undefined ? qty : qty.toFixed(decimals)) + ' ' + uom;
+}
+
+// Per MT price shown per item UOM (e.g. 100 per MT -> "0.10" per KG): at least 2 decimals, up to 6; "" when not a number
+function displayPricePerUom(pricePerMt, perMt) {
+    var price = parseFloat(pricePerMt) / (parseFloat(perMt) || 1);
+    if (isNaN(price)) {
+        return '';
+    }
+    return price.toFixed(6).replace(/(\.\d\d\d*?)0+$/, '$1');
+}
+
 // "code - name", or just the part that exists; "" when both are empty
 function displayPair(code, name) {
     return [displayValue(code), displayValue(name)].filter(function (part) {

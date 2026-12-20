@@ -3,6 +3,7 @@ require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
 require_once __DIR__ . '/SqlSetupService.php';
 require_once __DIR__ . '/Api/ApiService.php';
+require_once __DIR__ . '/Accounting/SqlPayloadBuilder.php';
 
 class ItemService extends BaseService {
     
@@ -1415,6 +1416,30 @@ class ItemService extends BaseService {
         $stmt->close();
 
         return ['product_code' => $productCode, 'name' => $productName];
+    }
+    /**
+     * SQL UOM of an item and how many of it make 1 MT (see SqlPayloadBuilder::uomPerMt),
+     * using its UOM conversions when its UOM isn't a weight unit
+     */
+    public function getSqlUom($productCode, $companyId) {
+        $stmt = $this->db->prepare("SELECT p.id, u.unit FROM Product p LEFT JOIN Units u ON u.id = p.uom WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('si', $productCode, $companyId);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $product = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$product) {
+            return SqlPayloadBuilder::uomPerMt('');
+        }
+
+        $stmt = $this->db->prepare("SELECT u.unit, pu.rate FROM Product_Uom pu JOIN Units u ON u.id = pu.unit_id WHERE pu.product_id = ? AND pu.status = 0 ORDER BY pu.id");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('i', $product['id']);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $conversions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return SqlPayloadBuilder::uomPerMt($product['unit'], $conversions);
     }
 }
 ?>

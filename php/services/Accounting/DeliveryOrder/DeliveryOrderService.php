@@ -352,9 +352,9 @@ class DeliveryOrderService extends AccountingService {
      * $qtyColumn * $toMt = the row's quantity in MT (unit_price is per MT).
      */
     private function prepareForPost($rows, $qtyColumn, $toMt) {
-        $uomPerMt = ['KG' => 1000, 'G' => 1000000, 'MT' => 1, 'TON' => 1];
         $items    = [];
         $projects = [];
+        $itemService = new ItemService($this->db, $this->username);
         $errors   = [];
 
         foreach ($rows as $i => $row) {
@@ -374,14 +374,16 @@ class DeliveryOrderService extends AccountingService {
                 $key = $companyId . '|' . $productCode;
                 if (!array_key_exists($key, $items)) {
                     $found = $this->fetchAll(
-                        "SELECT c.category_name, c.post_to_sql, u.unit
+                        "SELECT c.category_name, c.post_to_sql
                             FROM Product p
                             LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
-                            LEFT JOIN Units u ON u.id = p.uom
                             WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
                         'si', [$productCode, $companyId]
                     );
                     $items[$key] = $found[0] ?? null;
+                    if ($items[$key] !== null) {
+                        $items[$key]['uom'] = $itemService->getSqlUom($productCode, $companyId);
+                    }
                 }
                 $item = $items[$key];
                 if ($item === null) {
@@ -392,12 +394,8 @@ class DeliveryOrderService extends AccountingService {
                     } else if ($item['post_to_sql'] !== 'Y') {
                         $problems[] = 'Post to SQL is off for category ' . $item['category_name'];
                     }
-                    $uom = strtoupper(trim((string) $item['unit']));
-                    // Weight UOMs are converted from MT; any other UOM is sent as MT, as before
-                    if (isset($uomPerMt[$uom])) {
-                        $rows[$i]['sql_uom']    = $uom;
-                        $rows[$i]['uom_per_mt'] = $uomPerMt[$uom];
-                    }
+                    $rows[$i]['sql_uom']    = $item['uom']['uom'];
+                    $rows[$i]['uom_per_mt'] = $item['uom']['perMt'];
                 }
             }
 
