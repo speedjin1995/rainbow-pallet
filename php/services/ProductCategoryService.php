@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/BaseService.php';
 require_once __DIR__ . '/../requires/lookup.php';
+require_once __DIR__ . '/SqlSetupService.php';
+require_once __DIR__ . '/Api/ApiService.php';
 
 class ProductCategoryService extends BaseService {
 
@@ -43,7 +45,7 @@ class ProductCategoryService extends BaseService {
         $totalFiltered = $filteredResult->fetch_assoc()['total'];
         
         // Data
-        $dataQuery = "SELECT id, company, category_name,
+        $dataQuery = "SELECT id, company, category_name, sql_stock_group,
             CASE WHEN post_to_sql = 'Y' THEN 'Yes' ELSE 'No' END AS post_to_sql,
             is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, status
             FROM {$this->table} WHERE status = 0 {$searchQuery} ORDER BY {$columnName} {$columnSortOrder} LIMIT {$start}, {$length}";
@@ -86,6 +88,252 @@ class ProductCategoryService extends BaseService {
         }
         $stmt->close();
         return $list;
+    }
+
+    /**
+     * Stock groups of the company's SQL Account (GET {url}/stock-groups), logged to Api_Log as PullStockGroup
+     * @return array [['CODE' => ..., 'DESCRIPTION' => ...], ...]
+     */
+    public function getSqlStockGroups($companyId) {
+        $companyId = (int) $companyId;
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Stock group SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        $company  = searchCompanyById($companyId, $this->db);
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->get('PullStockGroup', $login['url'] . '/stock-groups', ['company_id' => $companyId, 'company_name' => $company['name'] ?? ''], $login, 60);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
+
+        $data = $response['data'];
+        $ok = $response['httpCode'] === 200 && ($data['status'] ?? '') === 'success';
+        $responseToLog = (string) $response['raw'];
+        if (is_array($data)) {
+            $responseToLog = json_encode(['status' => $ok ? 'success' : 'failed'] + $data, JSON_UNESCAPED_UNICODE);
+        }
+        $api->updateLog($response['logId'], $responseToLog, $response['httpCode'], $response['error']);
+
+        if (!$ok) {
+            throw new Exception('Failed to get the stock groups from SQL');
+        }
+        return (array) ($data['data'] ?? []);
+    }
+
+    /**
+     * Sync categories from the SQL stock groups of the company. Every category pulled from SQL gets post_to_sql = 'Y'.
+     */
+    public function pullFromSql($companyId) {
+        $companyId = (int) $companyId;
+        $groups = $this->getSqlStockGroups($companyId);
+        if (count($groups) === 0) {
+            return ['status' => 'failed', 'message' => 'No stock groups received from SQL'];
+        }
+
+        try {
+            $this->db->begin_transaction();
+            $counts = $this->upsertSqlStockGroups($groups, $companyId);
+            $this->db->commit();
+        } catch (Exception $e) {
+            $this->db->rollback();
+            error_log('Category pull from SQL: ' . $e->getMessage());
+            return ['status' => 'failed', 'message' => 'Failed to save categories'];
+        }
+
+        return [
+            'status'  => 'success',
+            'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['linked']) . ' stock groups (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['linked'] . ' linked)',
+        ];
+    }
+
+    private function findActiveCategoryId($sql, $types, ...$params) {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param($types, ...$params);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($row) {
+            return (int) $row['id'];
+        }
+        return 0;
+    }
+
+    private function upsertSqlStockGroups($groups, $companyId) {
+        $counts = ['added' => 0, 'updated' => 0, 'linked' => 0];
+        foreach ($groups as $group) {
+            $code = trim((string) ($group['CODE'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $name = trim((string) ($group['DESCRIPTION'] ?? ''));
+            if ($name === '') {
+                $name = $code;
+            }
+
+            // 1. Already linked to this group: sync the name unless another category uses it
+            $id = $this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE company=? AND sql_stock_group=? AND status='0' ORDER BY id LIMIT 1", 'is', $companyId, $code);
+            if ($id > 0) {
+                if ($this->isDuplicateName($name, $companyId, $id)) {
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET post_to_sql='Y', modified_by=? WHERE id=?");
+                    if (!$stmt) throw new Exception($this->db->error);
+                    $stmt->bind_param('si', $this->username, $id);
+                } else {
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_name=?, post_to_sql='Y', modified_by=? WHERE id=?");
+                    if (!$stmt) throw new Exception($this->db->error);
+                    $stmt->bind_param('ssi', $name, $this->username, $id);
+                }
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+                $counts['updated']++;
+                continue;
+            }
+
+            // 2. A local category of the same name without a group: link it
+            $id = $this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE company=? AND (sql_stock_group IS NULL OR sql_stock_group='') AND category_name IN (?, ?) AND status='0' ORDER BY id LIMIT 1", 'iss', $companyId, $name, $code);
+            if ($id > 0) {
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', modified_by=? WHERE id=?");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('ssi', $code, $this->username, $id);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+                $counts['linked']++;
+                continue;
+            }
+
+            // 3. New category
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, sql_stock_group, post_to_sql, created_by) VALUES (?, ?, ?, 'Y', ?)");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('isss', $companyId, $name, $code, $this->username);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $stmt->close();
+            $counts['added']++;
+        }
+        return $counts;
+    }
+
+    /**
+     * Active categories to post: the given ids, or every active category of the company when no id is given
+     */
+    public function getForSqlPost($ids, $companyId = 0) {
+        $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+        if (count($ids) > 0) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE id IN ($placeholders) AND status='0'");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+        } else {
+            $companyId = (int) $companyId;
+            // Categories with Post to SQL off are never posted
+            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE company=? AND status='0' AND post_to_sql='Y'");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('i', $companyId);
+        }
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $result = $stmt->get_result();
+        $list = [];
+        while ($row = $result->fetch_assoc()) {
+            $list[] = $row;
+        }
+        $stmt->close();
+        return $list;
+    }
+
+    /**
+     * Create or update the SQL stock groups of the categories (POST {url}/stock-groups/batch), logged as PostStockGroupBatch.
+     * @return array [category id => ['status' => ..., 'message' => ...]]
+     */
+    public function postManyToSql($categories, $companyId) {
+        $companyId = (int) $companyId;
+        $groups = [];
+        $results = [];
+        $sent = [];
+        foreach ($categories as $category) {
+            if (($category['post_to_sql'] ?? 'N') !== 'Y') {
+                $results[(int) $category['id']] = ['status' => 'failed', 'message' => "Post to SQL is off for category {$category['category_name']}"];
+                continue;
+            }
+            $sent[] = $category;
+            // A category without a group creates one named after the category
+            $code = trim((string) $category['sql_stock_group']);
+            if ($code === '') {
+                $code = strtoupper(trim((string) $category['category_name']));
+            }
+            $groups[] = ['ref' => (int) $category['id'], 'code' => $code, 'data' => ['DESCRIPTION' => (string) $category['category_name']]];
+        }
+        if (count($groups) === 0) {
+            return $results;
+        }
+
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Stock group SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->post('PostStockGroupBatch', $login['url'] . '/stock-groups/batch', $groups, $login);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
+
+        $data = $response['data'];
+        if ($response['httpCode'] === 200 && ($data['status'] ?? '') === 'success') {
+            $byRef = [];
+            foreach ((array) ($data['results'] ?? []) as $result) {
+                $byRef[(int) ($result['ref'] ?? 0)] = $result;
+            }
+            foreach ($sent as $category) {
+                $id = (int) $category['id'];
+                $result = $byRef[$id] ?? null;
+                if ($result === null) {
+                    $results[$id] = ['status' => 'failed', 'message' => 'No result received from SQL'];
+                } elseif (($result['status'] ?? '') !== 'success' || trim((string) ($result['code'] ?? '')) === '') {
+                    $results[$id] = ['status' => 'failed', 'message' => $api->getSqlErrorText($result['reason'] ?? '')];
+                } else {
+                    $code = trim((string) $result['code']);
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', modified_by=? WHERE id=? AND company=?");
+                    if (!$stmt) throw new Exception($this->db->error);
+                    $stmt->bind_param('ssii', $code, $this->username, $id, $companyId);
+                    if (!$stmt->execute()) throw new Exception($stmt->error);
+                    $stmt->close();
+                    $results[$id] = ['status' => 'success', 'message' => 'Posted'];
+                }
+            }
+        } else {
+            $message = $data['message'] ?? ($response['error'] !== '' ? 'Failed to connect to SQL' : 'Failed to post to SQL');
+            foreach ($sent as $category) {
+                $results[(int) $category['id']] = ['status' => 'failed', 'message' => $message];
+            }
+        }
+
+        $failed = 0;
+        foreach ($results as $result) {
+            if ($result['status'] !== 'success') {
+                $failed++;
+            }
+        }
+        if (is_array($data)) {
+            $responseToLog = json_encode(['status' => $failed === 0 ? 'success' : 'failed'] + $data, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response['raw'];
+        }
+        $api->updateLog($response['logId'], $responseToLog, $response['httpCode'], $response['error']);
+
+        return $results;
     }
 
     public function save($f) {

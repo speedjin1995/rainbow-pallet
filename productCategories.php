@@ -174,6 +174,10 @@
                                                                     <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
                                                                 </div>
                                                             </div>
+                                                            <div class="col-md-6">
+                                                                <label for="sqlStockGroup" class="form-label mb-1"><?=$languageArray['sql_stock_group_code'][$language] ?? 'SQL Stock Group'?></label>
+                                                                <input type="text" class="form-control" id="sqlStockGroup" readonly>
+                                                            </div>
                                                             <div class="col-md-6" id="isSawnTimberWrapper" style="display:none">
                                                                 <label for="isSawnTimber" class="form-label mb-1"><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></label>
                                                                 <select class="form-select" id="isSawnTimber" name="isSawnTimber">
@@ -312,6 +316,21 @@
                                                                     </ul>
                                                                 </div>
                                                                 <?php endif; ?>
+                                                                <?php if(hasModulePermission('Master Data', 'Product Category', ['pull_from_sql']) || hasModulePermission('Master Data', 'Product Category', ['post_to_sql'])): ?>
+                                                                <div class="dropdown">
+                                                                    <button type="button" class="btn btn-warning dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-database-2-line align-middle me-1"></i> SQL
+                                                                    </button>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['pull_from_sql'])): ?>
+                                                                        <li><button type="button" id="pullSql" class="dropdown-item"><i class="ri-download-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['pull_from_sql_code'][$language] ?? 'Pull From SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['post_to_sql'])): ?>
+                                                                        <li><button type="button" id="postSqlBulk" class="dropdown-item"><i class="ri-upload-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                    </ul>
+                                                                </div>
+                                                                <?php endif; ?>
                                                                 <?php if(hasModulePermission('Master Data', 'Product Category', ['cancelled'])): ?>
                                                                 <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language] ?? 'Delete'?> <span id="selectedCount"></span>
@@ -333,6 +352,7 @@
                                                                     <th><?=$languageArray['company_code'][$language]?></th>
                                                                     <th><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?></th>
                                                                     <th><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?></th>
+                                                                    <th><?=$languageArray['sql_stock_group_code'][$language] ?? 'SQL Stock Group'?></th>
                                                                     <th><?=$languageArray['dispatch_code'][$language] ?? 'Sales'?></th>
                                                                     <th><?=$languageArray['receiving_code'][$language] ?? 'Purchase'?></th>
                                                                     <!-- <th><?=$languageArray['local_code'][$language] ?? 'Local'?></th> -->
@@ -488,6 +508,7 @@ $(function () {
 
     $('#addProductCategory').on('click', function(){
         $('#addModal').find('#id').val("");
+        $('#addModal').find('#sqlStockGroup').val("");
         $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#categoryName').val("");
         $('#addModal').find('#postToSql').val("");
@@ -607,6 +628,53 @@ $(function () {
         reader.readAsBinaryString(file);
     });
 
+    $('#pullSql').on('click', function () {
+        if (!confirm('Pull stock groups from SQL? Categories linked to the same group will be updated.')) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        $('#spinnerLoading').show();
+
+        $.post('php/modules/productCategory/index.php', {action: 'pull', company: $('#companySearch').val() || ''}, function (data) {
+            var obj = JSON.parse(data);
+
+            if (obj.status === 'success') {
+                toastr["success"](obj.message, "Success:");
+                table.ajax.reload();
+            }
+            else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function () {
+            toastr["error"]("Failed to pull from SQL", "Failed:");
+        }).always(function () {
+            button.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
+    });
+
+    $('#postSqlBulk').on('click', function () {
+        var selectedIds = [];
+
+        $("#productCategoryTable tbody input[type='checkbox']").each(function () {
+            if (this.checked) {
+                selectedIds.push($(this).val());
+            }
+        });
+
+        if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>)) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        sendPostToSql(selectedIds, function () {
+            button.prop('disabled', false);
+        });
+    });
+
     $('#multiDeactivate').on('click', function () {
         $('#spinnerLoading').show();
         var selectedIds = [];
@@ -681,6 +749,15 @@ function renderTable(){
             { data: 'company_name' },
             { data: 'category_name' },
             { data: 'post_to_sql' },
+            {
+                data: 'sql_stock_group',
+                render: function (data, type) {
+                    if (type !== 'display') {
+                        return data;
+                    }
+                    return $('<div>').text(data || '-').html();
+                }
+            },
             { data: 'is_sales' },
             { data: 'is_purchase' },
             // { data: 'is_local' },
@@ -693,7 +770,7 @@ function renderTable(){
                 orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Product Category'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && ['edit', 'cancelled', 'post_to_sql'].some(p => permissions['Master Data']['Product Category'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -706,6 +783,15 @@ function renderTable(){
                                     <li>
                                         <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
                                             <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language] ?? 'Edit'?>
+                                        </a>
+                                    </li>`;
+                        }
+
+                        if (row.post_to_sql === 'Yes' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && permissions['Master Data']['Product Category'].includes('post_to_sql')))) {
+                            buttons += `
+                                    <li>
+                                        <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
+                                            <i class="ri-upload-cloud-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?>
                                         </a>
                                     </li>`;
                         }
@@ -755,6 +841,7 @@ function edit(id){
             // Set isSawnTimber before the company change handler runs, so that handler
             // has the final say on visibility/reset if the company has no Sawn Timber tied
             $('#addModal').find('#isSawnTimber').val(obj.data.is_sawn_timber === 'Y' ? 'Y' : 'N');
+            $('#addModal').find('#sqlStockGroup').val(obj.data.sql_stock_group || '');
             $('#addModal').find('#company').val(obj.data.company).trigger('change');
 
             // Remove Validation Error Message
@@ -980,6 +1067,36 @@ function displayPreview(data) {
 
     var previewTable = document.getElementById('previewTable');
     previewTable.innerHTML = htmlTable;
+}
+
+function postToSql(id) {
+    if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>)) {
+        return;
+    }
+
+    sendPostToSql([id], function () {});
+}
+
+function sendPostToSql(ids, done) {
+    $('#spinnerLoading').show();
+
+    $.post('php/modules/productCategory/index.php', {action: 'post', ids: ids, company: $('#companySearch').val() || ''}, function (data) {
+        var obj = JSON.parse(data);
+
+        if (obj.status === 'success') {
+            toastr["success"](obj.message, "Success:");
+        }
+        else {
+            toastr["error"](obj.message, "Failed:");
+        }
+        $('#selectAllCheckbox').prop('checked', false);
+        table.ajax.reload();
+    }).fail(function () {
+        toastr["error"]("Failed to post to SQL", "Failed:");
+    }).always(function () {
+        $('#spinnerLoading').hide();
+        done();
+    });
 }
 
 function reactivate(id) {

@@ -27,6 +27,107 @@ class ProductCategoryController extends BaseController {
         echo json_encode(['status' => 'success', 'data' => $data]);
     }
 
+    public function handlePull() {
+        if (!hasModulePermission('Master Data', 'Product Category', ['pull_from_sql'])) {
+            $this->failed('You do not have permission to pull from SQL');
+        }
+
+        // Never trust the frontend company for restricted users
+        if (hasModulePermission('Master Data', 'Product Category', ['view_all_companies'])) {
+            $companyId = intval($this->getPost('company', 0));
+        } else {
+            $companyId = isset($_SESSION['company_id']) ? intval($_SESSION['company_id']) : 0;
+        }
+        if ($companyId <= 0) {
+            $this->failed('Please select a company');
+        }
+        $company = searchCompanyById($companyId, $this->db);
+        if (empty($company) || $company['status'] != '0') {
+            $this->failed('Company not found');
+        }
+
+        try {
+            $result = $this->service->pullFromSql($companyId);
+        } catch (Exception $e) {
+            $this->failed($e->getMessage());
+        }
+        if ($result['status'] === 'success') {
+            $this->success($result['message']);
+        } else {
+            $this->failed($result['message']);
+        }
+    }
+
+    // Post the ticked categories, or every active category of the company when none is ticked
+    public function handlePost() {
+        if (!hasModulePermission('Master Data', 'Product Category', ['post_to_sql'])) {
+            $this->failed('You do not have permission to post to SQL');
+        }
+
+        $viewAll = hasModulePermission('Master Data', 'Product Category', ['view_all_companies']);
+        $ids = isset($_POST['ids']) ? (array) $_POST['ids'] : [];
+        if ($viewAll) {
+            $companyId = intval($this->getPost('company', 0));
+        } else {
+            $companyId = isset($_SESSION['company_id']) ? intval($_SESSION['company_id']) : 0;
+        }
+        if (count($ids) === 0 && $companyId <= 0) {
+            $this->failed('Please select a company');
+        }
+
+        try {
+            $categories = $this->service->getForSqlPost($ids, $companyId);
+        } catch (Exception $e) {
+            error_log('Category post to SQL: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+
+        // Restricted users may only post their own company's categories
+        $byCompany = [];
+        foreach ($categories as $category) {
+            if (!$viewAll && (int) $category['company'] !== (int) ($_SESSION['company_id'] ?? 0)) {
+                continue;
+            }
+            $byCompany[(int) $category['company']][] = $category;
+        }
+        if (count($byCompany) === 0) {
+            $this->failed('Record not found');
+        }
+
+        $posted = 0;
+        $failed = 0;
+        $firstError = '';
+        foreach ($byCompany as $company => $list) {
+            try {
+                $results = $this->service->postManyToSql($list, $company);
+            } catch (Exception $e) {
+                $failed += count($list);
+                if ($firstError === '') {
+                    $firstError = $e->getMessage();
+                }
+                continue;
+            }
+            foreach ($results as $result) {
+                if ($result['status'] === 'success') {
+                    $posted++;
+                } else {
+                    $failed++;
+                    if ($firstError === '') {
+                        $firstError = $result['message'];
+                    }
+                }
+            }
+        }
+
+        if ($failed === 0) {
+            $this->success('Posted ' . $posted . ' categories to SQL');
+        } elseif ($posted === 0 && $failed === 1) {
+            $this->failed($firstError);
+        } else {
+            $this->failed('Posted ' . $posted . ', failed ' . $failed . ': ' . $firstError);
+        }
+    }
+
     public function handleSave() {
         $categoryName = $_POST['categoryName'] ?? null;
         if (empty($categoryName)) {
