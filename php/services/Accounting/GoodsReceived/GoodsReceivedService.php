@@ -14,7 +14,8 @@ class GoodsReceivedService extends AccountingService {
 
     // SQL Connector API
     const API_SERVICE    = 'PostGoodReceived';
-    const API_ENDPOINT   = '/goods_receive';
+    // no_po: the app's P/O numbers are its own, so they are not looked up in SQL Account
+    const API_ENDPOINT   = '/goods_receive/no_po';
     const API_NUMBER_KEY = 'po_number';
 
     // Excel export columns (UNITPRICE / Amount only with the include_price permission, then Remarks)
@@ -72,10 +73,18 @@ class GoodsReceivedService extends AccountingService {
             // Total received weight for the same group within the date range
             $totalFinalWeight = 0;
             $missingPrice = false;
+            $zeroQty = false;
+            $projectIds = [];
             foreach ($this->fetchGroupWeights($row, $post['fromDate'] ?? '', $post['toDate'] ?? '') as $groupRow) {
                 $totalFinalWeight += floatval($groupRow['final_weight']);
                 if ((float) ($groupRow['unit_price'] ?? 0) <= 0) {
                     $missingPrice = true;
+                }
+                if ((float) ($groupRow['nett_weight1'] ?? 0) <= 0) {
+                    $zeroQty = true;
+                }
+                if (intval($groupRow['project_id'] ?? 0) > 0) {
+                    $projectIds[intval($groupRow['project_id'])] = true;
                 }
             }
 
@@ -107,7 +116,7 @@ class GoodsReceivedService extends AccountingService {
                 'modified_date'      => $row['modified_date'],
                 'modified_by'        => $row['modified_by'],
                 'total_final_weight' => $totalFinalWeight,
-                'issues'             => $this->getIssues($row, $missingPrice),
+                'issues'             => $this->getIssues($row, $missingPrice, $zeroQty, array_keys($projectIds)),
             ];
         }
 
@@ -189,8 +198,110 @@ class GoodsReceivedService extends AccountingService {
         }
 
         $login   = $this->getSqlLogin($rows);
+        $rows    = $this->prepareForPost($rows);
         $records = $this->payloadBuilder->fromWeighings($rows);
         return $this->submitToSql($login, $records, $this->groupIdsByNumber($rows, 'purchase_order', 'id'));
+    }
+
+    /**
+     * Check every row before anything is sent, so one bad row blocks the whole post and every problem is listed.
+     * Covers every problem the Issues column shows (see getIssues).
+     * Adds to each row: qty_mt, sql_uom, uom_per_mt (item UOM units in 1 MT) and project_code ('----' when none).
+     */
+    private function prepareForPost($rows) {
+        $items     = [];
+        $suppliers = [];
+        $projects  = [];
+        $errors    = [];
+        $itemService = new ItemService($this->db, $this->username);
+
+        foreach ($rows as $i => $row) {
+            $companyId = intval($row['company_id']);
+            $problems  = [];
+            $rows[$i]['sql_uom']    = SqlPayloadBuilder::UOM;
+            $rows[$i]['uom_per_mt'] = 1;
+
+            $supplierCode = trim((string) ($row['supplier_code'] ?? ''));
+            if ($supplierCode === '') {
+                $problems[] = 'no supplier code';
+            } else {
+                $key = $companyId . '|' . $supplierCode;
+                if (!array_key_exists($key, $suppliers)) {
+                    $suppliers[$key] = !empty($this->fetchAll("SELECT 1 FROM Supplier WHERE supplier_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$supplierCode, $companyId]));
+                }
+                if (!$suppliers[$key]) {
+                    $problems[] = 'supplier ' . $supplierCode . ' not found or manual';
+                }
+            }
+
+            $itemCode = trim((string) ($row['raw_mat_code'] ?? ''));
+            if ($itemCode === '') {
+                $problems[] = 'no item code';
+            } else {
+                $key = $companyId . '|' . $itemCode;
+                if (!array_key_exists($key, $items)) {
+                    $found = $this->fetchAll(
+                        "SELECT p.is_manual, c.category_name, c.post_to_sql
+                            FROM Product p
+                            LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
+                            WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
+                        'si', [$itemCode, $companyId]
+                    );
+                    $items[$key] = $found[0] ?? null;
+                    if ($items[$key] !== null) {
+                        $items[$key]['uom'] = $itemService->getSqlUom($itemCode, $companyId);
+                    }
+                }
+                $item = $items[$key];
+                if ($item === null) {
+                    $problems[] = 'item ' . $itemCode . ' not found';
+                } else {
+                    if ($item['is_manual'] !== 'N') {
+                        $problems[] = 'item ' . $itemCode . ' is manual';
+                    }
+                    if ($item['category_name'] === null) {
+                        $problems[] = 'item ' . $itemCode . ' has no category';
+                    } else if ($item['post_to_sql'] !== 'Y') {
+                        $problems[] = 'Post to SQL is off for category ' . $item['category_name'];
+                    }
+                    $rows[$i]['sql_uom']    = $item['uom']['uom'];
+                    $rows[$i]['uom_per_mt'] = $item['uom']['perMt'];
+                }
+            }
+
+            $qtyMt = (float) ($row['nett_weight1'] ?? 0) / 1000;
+            $rows[$i]['qty_mt'] = $qtyMt;
+            if ($qtyMt <= 0) {
+                $problems[] = 'quantity is 0';
+            }
+            // unit price > 0 and quantity > 0 also makes the line amount > 0
+            if ((float) ($row['unit_price'] ?? 0) <= 0) {
+                $problems[] = 'no unit price';
+            }
+
+            $rows[$i]['project_code'] = '----';
+            $projectId = intval($row['project_id'] ?? 0);
+            if ($projectId > 0) {
+                if (!array_key_exists($projectId, $projects)) {
+                    $found = $this->fetchAll("SELECT project_code FROM Project WHERE id = ? AND company = ? AND status = 0", 'ii', [$projectId, $companyId]);
+                    $projects[$projectId] = $found[0]['project_code'] ?? null;
+                }
+                if ($projects[$projectId] === null) {
+                    $problems[] = 'project not found';
+                } else {
+                    $rows[$i]['project_code'] = $projects[$projectId];
+                }
+            }
+
+            if (!empty($problems)) {
+                $errors[$row['transaction_id']] = $row['transaction_id'] . ': ' . implode(', ', $problems);
+            }
+        }
+
+        if (!empty($errors)) {
+            throw new Exception('Cannot post to SQL. ' . implode('; ', $errors));
+        }
+        return $rows;
     }
 
     /* ---------------------------------------------------------------------
@@ -303,19 +414,46 @@ class GoodsReceivedService extends AccountingService {
     /**
      * Problems that would stop a group from posting cleanly to SQL Accounting:
      * supplier code not an active, non-manual master record of the company, raw material
-     * (item) code not an active, non-manual master record, or a weighing without a unit price
+     * (item) code not an active, non-manual master record, item without a category or with
+     * Post to SQL off, a weighing without a unit price, a weighing with 0 nett weight,
+     * or a weighing's project ($projectIds) not an active project of the company
      */
-    private function getIssues($group, $missingPrice) {
+    private function getIssues($group, $missingPrice, $zeroQty, $projectIds) {
         $issues = [];
 
         if (empty($this->fetchAll("SELECT 1 FROM Supplier WHERE supplier_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['supplier_code'], $group['company_id']]))) {
             $issues[] = 'supplier';
         }
-        if (empty($this->fetchAll("SELECT 1 FROM Product WHERE product_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['raw_mat_code'], $group['company_id']]))) {
+        // Same item checks as prepareForPost, so the column lists what would block a post
+        $item = $this->fetchAll(
+            "SELECT p.is_manual, c.category_name, c.post_to_sql
+                FROM Product p
+                LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
+                WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
+            'si', [$group['raw_mat_code'], $group['company_id']]
+        );
+        if (empty($item) || $item[0]['is_manual'] !== 'N') {
             $issues[] = 'item';
+        }
+        // A manual item still gets its category checked, so every problem shows at once
+        if (!empty($item)) {
+            if ($item[0]['category_name'] === null) {
+                $issues[] = 'category';
+            } else if ($item[0]['post_to_sql'] !== 'Y') {
+                $issues[] = 'post_to_sql';
+            }
         }
         if ($missingPrice) {
             $issues[] = 'price';
+        }
+        if ($zeroQty) {
+            $issues[] = 'qty';
+        }
+        foreach ($projectIds as $projectId) {
+            if (empty($this->fetchAll("SELECT 1 FROM Project WHERE id = ? AND company = ? AND status = 0 LIMIT 1", 'ii', [$projectId, $group['company_id']]))) {
+                $issues[] = 'project';
+                break;
+            }
         }
 
         return $issues;

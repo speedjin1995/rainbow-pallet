@@ -894,7 +894,7 @@ class WeightService extends BaseService {
             $total += floatval($r['final_weight']);
         }
         $stmt->close();
-        return ['weights' => $weights, 'total_final_weight' => $total];
+        return array_merge(['weights' => $weights, 'total_final_weight' => $total], $this->getItemUom($row['raw_mat_code'], $row['company_id']));
     }
 
     // The item's UOM for the DO / GR expandable row: uom and uom_per_mt (units in 1 MT), as posted to SQL
