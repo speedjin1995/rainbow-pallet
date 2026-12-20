@@ -326,16 +326,11 @@ require_once "components/sawnTimberModal/data.php";
         //Date picker
         $('#fromDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: yesterday
         });
 
         $('#toDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            dateFormat: "d-m-Y",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: today
         });
 
@@ -536,14 +531,25 @@ require_once "components/sawnTimberModal/data.php";
                 { data: 'total_pieces' },
                 { data: 'total_tons' },
                 { data: 'id', orderable: false, className: 'sawn-action-cell', responsivePriority: 1, render: function(data) {
-                    var buttons = '';
+                    // One action button with a dropdown, same as the Delivery Order tables
+                    var items = '';
                     <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['edit'])): ?>
-                    buttons += '<button title="<?=$languageArray['edit_code'][$language]?>" class="btn btn-sm btn-warning me-1" onclick="editRecord(\'' + data + '\')"><i class="fas fa-pen"></i></button>';
+                    items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editRecord(\'' + data + '\')"><i class="fas fa-pen align-middle me-1"></i> <?=$languageArray['edit_code'][$language]?></a></li>';
                     <?php endif; ?>
                     <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['cancelled'])): ?>
-                    buttons += '<button title="<?=$languageArray['delete_code'][$language]?>" class="btn btn-sm btn-danger" onclick="deleteRecord(\'' + data + '\')"><i class="fa fa-times"></i></button>';
+                    items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); deleteRecord(\'' + data + '\')"><i class="fa fa-times align-middle me-1"></i> <?=$languageArray['delete_code'][$language]?></a></li>';
                     <?php endif; ?>
-                    return buttons;
+                    if (items === '') {
+                        return '';
+                    }
+                    return `
+                        <div class="dropdown d-inline-block">
+                            <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="ri-more-fill align-middle"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                        </div>
+                    `;
                 }}
             ]
         });
