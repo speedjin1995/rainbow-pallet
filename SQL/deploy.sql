@@ -5013,3 +5013,38 @@ $$
 DELIMITER ;
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_stock_group_code', 'SQL Stock Group', 'SQL库存组别', 'Kumpulan Stok SQL', 'SQL स्टक समूह' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_stock_group_code');
+
+ALTER TABLE `Product_Categories` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `sql_stock_group`;
+ALTER TABLE `Product_Categories_Log` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `sql_stock_group`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_PROD_CAT` AFTER INSERT ON `Product_Categories` FOR EACH ROW INSERT INTO Product_Categories_Log (
+    category_id, category_name, sql_stock_group, is_manual, post_to_sql, is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, company, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.category_name, NEW.sql_stock_group, NEW.is_manual, NEW.post_to_sql, NEW.is_sales, NEW.is_purchase, NEW.is_local, NEW.is_port, NEW.is_misc, NEW.is_production, NEW.is_sawn_timber, NEW.company, 1, NEW.created_by, NEW.created_date
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_PROD_CAT` BEFORE UPDATE ON `Product_Categories` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Product_Categories_Log table
+    INSERT INTO Product_Categories_Log (
+        category_id, category_name, sql_stock_group, is_manual, post_to_sql, is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, company, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.category_name, NEW.sql_stock_group, NEW.is_manual, NEW.post_to_sql, NEW.is_sales, NEW.is_purchase, NEW.is_local, NEW.is_port, NEW.is_misc, NEW.is_production, NEW.is_sawn_timber, NEW.company, action_value, NEW.modified_by, NEW.modified_date
+    );
+END
+$$
+DELIMITER ;
+

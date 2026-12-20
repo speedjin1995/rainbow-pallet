@@ -787,7 +787,7 @@ function renderTable(){
                                     </li>`;
                         }
 
-                        if (row.post_to_sql === 'Yes' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && permissions['Master Data']['Product Category'].includes('post_to_sql')))) {
+                        if (row.post_to_sql === 'Yes' && row.is_manual === 'Y' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && permissions['Master Data']['Product Category'].includes('post_to_sql')))) {
                             buttons += `
                                     <li>
                                         <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
@@ -815,7 +815,13 @@ function renderTable(){
                     return '';
                 }
             }
-        ]
+        ],
+        'rowCallback': function(row, data) {
+            // Not yet in SQL (only categories that post to SQL)
+            if (data.is_manual === 'Y' && data.post_to_sql === 'Yes') {
+                $(row).css('background-color', '#ffcccc');
+            }
+        }
     });
 }
 

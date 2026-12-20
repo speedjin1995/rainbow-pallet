@@ -45,10 +45,10 @@ class ProductCategoryService extends BaseService {
         $totalFiltered = $filteredResult->fetch_assoc()['total'];
         
         // Data
-        $dataQuery = "SELECT id, company, category_name, sql_stock_group,
+        $dataQuery = "SELECT id, company, category_name, sql_stock_group, is_manual,
             CASE WHEN post_to_sql = 'Y' THEN 'Yes' ELSE 'No' END AS post_to_sql,
             is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, status
-            FROM {$this->table} WHERE status = 0 {$searchQuery} ORDER BY {$columnName} {$columnSortOrder} LIMIT {$start}, {$length}";
+            FROM {$this->table} WHERE status = 0 {$searchQuery} ORDER BY is_manual DESC, {$columnName} {$columnSortOrder} LIMIT {$start}, {$length}";
         $dataResult = $this->db->query($dataQuery);
         
         $data = [];
@@ -150,7 +150,7 @@ class ProductCategoryService extends BaseService {
 
         return [
             'status'  => 'success',
-            'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['linked']) . ' stock groups (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['linked'] . ' linked)',
+            'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['linked'] + $counts['skipped']) . ' stock groups (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['linked'] . ' linked, ' . $counts['skipped'] . ' skipped - unposted local changes)',
         ];
     }
 
@@ -168,7 +168,7 @@ class ProductCategoryService extends BaseService {
     }
 
     private function upsertSqlStockGroups($groups, $companyId) {
-        $counts = ['added' => 0, 'updated' => 0, 'linked' => 0];
+        $counts = ['added' => 0, 'updated' => 0, 'linked' => 0, 'skipped' => 0];
         foreach ($groups as $group) {
             $code = trim((string) ($group['CODE'] ?? ''));
             if ($code === '') {
@@ -182,12 +182,17 @@ class ProductCategoryService extends BaseService {
             // 1. Already linked to this group: sync the name unless another category uses it
             $id = $this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE company=? AND sql_stock_group=? AND status='0' ORDER BY id LIMIT 1", 'is', $companyId, $code);
             if ($id > 0) {
+                // Unposted local changes (is_manual = 'Y') are kept, same as Customers
+                if ($this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE id=? AND is_manual='Y'", 'i', $id) > 0) {
+                    $counts['skipped']++;
+                    continue;
+                }
                 if ($this->isDuplicateName($name, $companyId, $id)) {
-                    $stmt = $this->db->prepare("UPDATE {$this->table} SET post_to_sql='Y', modified_by=? WHERE id=?");
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                     if (!$stmt) throw new Exception($this->db->error);
                     $stmt->bind_param('si', $this->username, $id);
                 } else {
-                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_name=?, post_to_sql='Y', modified_by=? WHERE id=?");
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_name=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                     if (!$stmt) throw new Exception($this->db->error);
                     $stmt->bind_param('ssi', $name, $this->username, $id);
                 }
@@ -200,7 +205,7 @@ class ProductCategoryService extends BaseService {
             // 2. A local category of the same name without a group: link it
             $id = $this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE company=? AND (sql_stock_group IS NULL OR sql_stock_group='') AND category_name IN (?, ?) AND status='0' ORDER BY id LIMIT 1", 'iss', $companyId, $name, $code);
             if ($id > 0) {
-                $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', modified_by=? WHERE id=?");
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                 if (!$stmt) throw new Exception($this->db->error);
                 $stmt->bind_param('ssi', $code, $this->username, $id);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
@@ -210,7 +215,7 @@ class ProductCategoryService extends BaseService {
             }
 
             // 3. New category
-            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, sql_stock_group, post_to_sql, created_by) VALUES (?, ?, ?, 'Y', ?)");
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, sql_stock_group, post_to_sql, is_manual, created_by) VALUES (?, ?, ?, 'Y', 'N', ?)");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param('isss', $companyId, $name, $code, $this->username);
             if (!$stmt->execute()) throw new Exception($stmt->error);
@@ -221,7 +226,7 @@ class ProductCategoryService extends BaseService {
     }
 
     /**
-     * Active categories to post: the given ids, or every active category of the company when no id is given
+     * Active categories to post: the given ids, or every unposted category (is_manual = 'Y') of the company when no id is given
      */
     public function getForSqlPost($ids, $companyId = 0) {
         $ids = array_values(array_filter(array_map('intval', (array) $ids)));
@@ -233,7 +238,7 @@ class ProductCategoryService extends BaseService {
         } else {
             $companyId = (int) $companyId;
             // Categories with Post to SQL off are never posted
-            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE company=? AND status='0' AND post_to_sql='Y'");
+            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE company=? AND status='0' AND post_to_sql='Y' AND is_manual='Y'");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param('i', $companyId);
         }
@@ -305,7 +310,7 @@ class ProductCategoryService extends BaseService {
                     $results[$id] = ['status' => 'failed', 'message' => $api->getSqlErrorText($result['reason'] ?? '')];
                 } else {
                     $code = trim((string) $result['code']);
-                    $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', modified_by=? WHERE id=? AND company=?");
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=? AND company=?");
                     if (!$stmt) throw new Exception($this->db->error);
                     $stmt->bind_param('ssii', $code, $this->username, $id, $companyId);
                     if (!$stmt->execute()) throw new Exception($stmt->error);
@@ -350,7 +355,7 @@ class ProductCategoryService extends BaseService {
         $isSawnTimber = ($f['isSawnTimber'] ?? 'N') === 'Y' ? 'Y' : 'N';
 
         if (!empty($f['id'])) {
-            $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, category_name=?, post_to_sql=?, is_sales=?, is_purchase=?, is_local=?, is_port=?, is_misc=?, is_production=?, is_sawn_timber=?, modified_by=? WHERE id=?");
+            $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, category_name=?, post_to_sql=?, is_sales=?, is_purchase=?, is_local=?, is_port=?, is_misc=?, is_production=?, is_sawn_timber=?, is_manual='Y', modified_by=? WHERE id=?");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param('sssssssssssi', $f['company'], $f['categoryName'], $f['postToSql'], $isSales, $isPurchase, $isLocal, $isPort, $isMisc, $isProduction, $isSawnTimber, $this->username, $f['id']);
             if (!$stmt->execute()) throw new Exception($stmt->error);
