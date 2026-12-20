@@ -65,7 +65,6 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
             'LOCATION'     => $plantCode,
             'UNITPRICE'    => round($unitPrice / $uomPerMt, 8),
             'AMOUNT'       => round($qtyMt * $unitPrice, 2),
-            'SO_NUMBER'    => '',
         ]]];
     }
 
