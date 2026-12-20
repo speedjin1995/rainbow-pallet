@@ -5048,3 +5048,48 @@ END
 $$
 DELIMITER ;
 
+ALTER TABLE `Product` ADD COLUMN IF NOT EXISTS `sql_product_code` VARCHAR(50) NULL AFTER `product_code`;
+ALTER TABLE `Product_Log` ADD COLUMN IF NOT EXISTS `sql_product_code` VARCHAR(50) NULL AFTER `product_code`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_PRODUCT` AFTER INSERT ON `Product` FOR EACH ROW
+BEGIN
+    INSERT INTO Product_Log (
+        product_id, product_code, sql_product_code, name, description, variance, high, low, category, uom, purchase_price, selling_price, is_manual, company, is_price_save, action_id, action_by, event_date
+    )
+    VALUES (
+        NEW.id, NEW.product_code, NEW.sql_product_code, NEW.name, NEW.description, NEW.variance, NEW.high, NEW.low, NEW.category, NEW.uom, NEW.purchase_price, NEW.selling_price, NEW.is_manual, NEW.company, COALESCE(@product_price_save, 'N'), 1, NEW.created_by, NEW.created_date
+    );
+
+    -- Picked up by the price/tier triggers of the same price save
+    SET @product_log_id = LAST_INSERT_ID();
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_PRODUCT` BEFORE UPDATE ON `Product` FOR EACH ROW
+BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Product_Log table
+    INSERT INTO Product_Log (
+        product_id, product_code, sql_product_code, name, description, variance, high, low, category, uom, purchase_price, selling_price, is_manual, company, is_price_save, action_id, action_by, event_date
+    )
+    VALUES (
+        NEW.id, NEW.product_code, NEW.sql_product_code, NEW.name, NEW.description, NEW.variance, NEW.high, NEW.low, NEW.category, NEW.uom, NEW.purchase_price, NEW.selling_price, NEW.is_manual, NEW.company, COALESCE(@product_price_save, 'N'), action_value, NEW.modified_by, NEW.modified_date
+    );
+
+    -- Picked up by the price/tier triggers of the same price save
+    SET @product_log_id = LAST_INSERT_ID();
+END
+$$
+DELIMITER ;
+
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_product_code_code', 'SQL Item Code', 'SQL物料编号', 'Kod Item SQL', 'SQL वस्तु कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_product_code_code');

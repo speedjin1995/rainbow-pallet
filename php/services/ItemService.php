@@ -59,7 +59,29 @@ class ItemService extends BaseService {
         while ($row = $dataResult->fetch_assoc()) {
             $company = searchCompanyById($row['company'], $this->db);
             $row['company_name'] = $company ? $company['name'] : '';
+            $row['sql_queue_status'] = '';
+            $row['sql_queue_message'] = '';
             $data[] = $row;
+        }
+
+        // Latest SQL post queue entry of the items on this page
+        if (count($data) > 0) {
+            $pageIds = implode(',', array_map('intval', array_column($data, 'id')));
+            $queueRes = $this->db->query("SELECT record_id, status, message FROM Sql_Post_Queue WHERE id IN (SELECT MAX(id) FROM Sql_Post_Queue WHERE module='Items' AND record_id IN ({$pageIds}) GROUP BY record_id)");
+            $queueByItem = [];
+            if ($queueRes) {
+                while ($queueRow = $queueRes->fetch_assoc()) {
+                    $queueByItem[(int) $queueRow['record_id']] = $queueRow;
+                }
+            }
+            foreach ($data as &$item) {
+                $queue = $queueByItem[(int) $item['id']] ?? null;
+                if ($queue && $queue['status'] !== 'DONE') {
+                    $item['sql_queue_status'] = $queue['status'];
+                    $item['sql_queue_message'] = (string) $queue['message'];
+                }
+            }
+            unset($item);
         }
         
         return [
@@ -152,7 +174,7 @@ class ItemService extends BaseService {
         $stmt->fetch();
         $stmt->close();
 
-        $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, product_code=?, name=?, category=?, uom=?, description=?, variance=?, high=?, low=?, modified_by=? WHERE id=?");
+        $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, product_code=?, name=?, category=?, uom=?, description=?, variance=?, high=?, low=?, is_manual='Y', modified_by=? WHERE id=?");
         if (!$stmt) {
             throw new Exception($this->db->error);
         }
@@ -819,6 +841,290 @@ class ItemService extends BaseService {
     }
 
     /**
+     * Add or update one item in SQL Account. Same as postManyToSql() with a single item.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    public function postToSql($id) {
+        $item = $this->get($id);
+        if (empty($item) || $item['status'] != '0') {
+            throw new Exception('Item not found');
+        }
+
+        $out = $this->postManyToSql([$item], (int) $item['company']);
+        return $out['results'][(int) $item['id']];
+    }
+
+    /**
+     * Add or update items of one company in SQL Account with a single SQL login (POST {url}/items/batch).
+     * Logged to Api_Log as PostItemBatch. Each posted item is marked as in sync (is_manual = 'N').
+     * $products are rows of get() of $companyId.
+     * @return array ['results' => [item id => ['status' => 'success'|'failed', 'message' => ...]], 'unreachable' => true when the whole batch failed (SQL could not be reached or logged in)]
+     */
+    public function postManyToSql($products, $companyId) {
+        $companyId = (int) $companyId;
+
+        $sqlSetupService = new SqlSetupService($this->db, $this->username);
+        try {
+            $login = $sqlSetupService->getLogin($companyId);
+        } catch (Exception $e) {
+            // Decrypt errors name the key path - keep them in the server log
+            error_log('Item SQL login: ' . $e->getMessage());
+            throw new Exception('Something went wrong');
+        }
+        if ($login === null) {
+            throw new Exception('Please set up the SQL Configuration of this company first');
+        }
+
+        $results = [];
+        $items = [];
+        $sent = [];
+        foreach ($products as $product) {
+            $id = (int) $product['id'];
+            try {
+                $data = $this->buildSqlPayload($product, $companyId);
+            } catch (InvalidArgumentException $e) {
+                $results[$id] = ['status' => 'failed', 'message' => $e->getMessage()];
+                continue;
+            }
+            // Always send a code - SQL Accounting does not generate item codes. An item already in SQL is updated by its SQL code
+            $sqlCode = trim((string) $product['sql_product_code']);
+            if ($sqlCode === '') {
+                $sqlCode = trim((string) $product['product_code']);
+            }
+            $items[] = ['ref' => $id, 'code' => $sqlCode, 'data' => $data];
+            $sent[] = $product;
+        }
+
+        if (count($items) === 0) {
+            return ['results' => $results, 'unreachable' => false];
+        }
+
+        set_time_limit(400);
+        $api      = new ApiService($this->db, $this->username);
+        $response = $api->post('PostItemBatch', $login['url'] . '/items/batch', $items, $login);
+        // The API call can outlive the DB connection - ApiService reconnects, keep using its connection
+        $this->db = $api->getConnection();
+
+        $data = $response['data'];
+        $unreachable = false;
+
+        if ($response['httpCode'] === 200 && ($data['status'] ?? '') === 'success') {
+            $byRef = [];
+            foreach ((array) ($data['results'] ?? []) as $result) {
+                $byRef[(int) ($result['ref'] ?? 0)] = $result;
+            }
+
+            foreach ($sent as $product) {
+                $id     = (int) $product['id'];
+                $result = $byRef[$id] ?? null;
+                if ($result === null) {
+                    $results[$id] = ['status' => 'failed', 'message' => 'No result received from SQL'];
+                } elseif (($result['status'] ?? '') !== 'success' || trim((string) ($result['code'] ?? '')) === '') {
+                    $results[$id] = ['status' => 'failed', 'message' => $api->getSqlErrorText($result['reason'] ?? '')];
+                } else {
+                    $results[$id] = $this->applySqlResult($id, trim((string) $result['code']), $companyId);
+                }
+            }
+        } else {
+            $unreachable = true;
+            $message = $data['message'] ?? ($response['error'] !== '' ? 'Failed to connect to SQL' : 'Failed to post item to SQL');
+            foreach ($sent as $product) {
+                $results[(int) $product['id']] = ['status' => 'failed', 'message' => $message];
+            }
+        }
+
+        $failed = 0;
+        foreach ($results as $result) {
+            if ($result['status'] !== 'success') {
+                $failed++;
+            }
+        }
+        if (is_array($data)) {
+            $responseToLog = json_encode(['status' => $failed === 0 ? 'success' : 'failed'] + $data, JSON_UNESCAPED_UNICODE);
+        } else {
+            $responseToLog = (string) $response['raw'];
+        }
+        $api->updateLog($response['logId'], $responseToLog, $response['httpCode'], $response['error']);
+
+        return ['results' => $results, 'unreachable' => $unreachable];
+    }
+
+    /**
+     * SQL Account payload of an item: name, stock group of its category, base UOM with prices, then the UOM conversions.
+     * Throws InvalidArgumentException with a user message when the item cannot be posted.
+     */
+    private function buildSqlPayload($product, $companyId) {
+        $categoryId = (int) $product['category'];
+        $stmt = $this->db->prepare("SELECT category_name, sql_stock_group, post_to_sql FROM Product_Categories WHERE id=? AND company=?");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('ii', $categoryId, $companyId);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $category = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$category) {
+            throw new InvalidArgumentException('Set the category of this item first');
+        }
+        if ($category['post_to_sql'] !== 'Y') {
+            throw new InvalidArgumentException('Post to SQL is off for category ' . $category['category_name']);
+        }
+        if (trim((string) $category['sql_stock_group']) === '') {
+            throw new InvalidArgumentException('Pull or post category ' . $category['category_name'] . ' to SQL first');
+        }
+
+        $unitId = (int) $product['uom'];
+        $stmt = $this->db->prepare("SELECT unit FROM Units WHERE id=? AND (company=? OR company IS NULL)");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('ii', $unitId, $companyId);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $unit = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        $baseUom = trim((string) ($unit['unit'] ?? ''));
+        if ($baseUom === '') {
+            throw new InvalidArgumentException('Set the UOM of this item first');
+        }
+
+        // A blank local price is not sent, so it keeps the price in SQL
+        $base = ['UOM' => $baseUom, 'Rate' => 1];
+        if ($product['purchase_price'] !== null) {
+            $base['RefCost'] = (float) $product['purchase_price'];
+        }
+        if ($product['selling_price'] !== null) {
+            $base['RefPrice'] = (float) $product['selling_price'];
+        }
+
+        $uoms = [$base];
+        foreach ($product['uom_conversions'] as $conversion) {
+            $name = trim((string) $conversion['unit']);
+            $rate = (float) $conversion['rate'];
+            if ($name === '' || $rate <= 0 || strcasecmp($name, $baseUom) === 0) {
+                continue;
+            }
+            $uoms[] = ['UOM' => $name, 'Rate' => $rate];
+        }
+
+        return [
+            'DESCRIPTION' => (string) $product['name'],
+            'STOCKGROUP'  => trim($category['sql_stock_group']),
+            'uoms'        => $uoms,
+        ];
+    }
+
+    /**
+     * SQL accepted the item under $code: mark it in sync locally.
+     * @return array ['status' => 'success'|'failed', 'message' => ...]
+     */
+    private function applySqlResult($id, $code, $companyId) {
+        try {
+            $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_product_code=?, is_manual='N', modified_by=? WHERE id=? AND company=?");
+            if (!$stmt) throw new Exception($this->db->error);
+            $stmt->bind_param('ssii', $code, $this->username, $id, $companyId);
+            if (!$stmt->execute()) throw new Exception($stmt->error);
+            $stmt->close();
+            return ['status' => 'success', 'message' => 'Posted to SQL Successfully'];
+        } catch (Exception $e) {
+            // The item is already in SQL under $code - keep that in the server log so it can be fixed by hand
+            error_log('Item ' . $id . ' posted to SQL as ' . $code . ' but local update failed: ' . $e->getMessage());
+            return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $code . ' but the local item could not be updated. Please contact support.'];
+        }
+    }
+
+    /**
+     * Ids of the active items not yet in SQL (is_manual = 'Y'), same filters as the list.
+     * $onlyCompany > 0 limits it to that company (users without view_all_companies).
+     */
+    public function getUnpostedIds($companyId, $itemCode, $itemName, $onlyCompany) {
+        // Items under a category with Post to SQL off are never posted
+        $sql = "SELECT id FROM {$this->table} WHERE status='0' AND is_manual='Y' AND (category IS NULL OR category NOT IN (SELECT id FROM Product_Categories WHERE post_to_sql='N'))";
+        $types = '';
+        $args = [];
+        if ($onlyCompany > 0) {
+            $companyId = $onlyCompany;
+        }
+        if ($companyId > 0) {
+            $sql .= " AND company=?";
+            $types .= 'i';
+            $args[] = $companyId;
+        }
+        if ($itemCode !== '') {
+            $sql .= " AND product_code LIKE ?";
+            $types .= 's';
+            $args[] = '%' . $itemCode . '%';
+        }
+        if ($itemName !== '') {
+            $sql .= " AND name LIKE ?";
+            $types .= 's';
+            $args[] = '%' . $itemName . '%';
+        }
+        $sql .= " ORDER BY id";
+
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new Exception($this->db->error);
+        if ($types !== '') {
+            $stmt->bind_param($types, ...$args);
+        }
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $res = $stmt->get_result();
+        $ids = [];
+        while ($row = $res->fetch_assoc()) {
+            $ids[] = (int) $row['id'];
+        }
+        $stmt->close();
+        return $ids;
+    }
+
+    /**
+     * Queue items to be posted to SQL by the cron worker (php/cron/sqlPostQueue.php).
+     * An item that is already PENDING or PROCESSING is not queued twice.
+     * @return array ['queued' => n, 'skipped' => n]
+     */
+    public function enqueueSqlPost($ids, $username) {
+        $queued = 0;
+        $skipped = 0;
+
+        $this->db->begin_transaction();
+        try {
+            $sel = $this->db->prepare("SELECT company FROM {$this->table} WHERE id=? AND status='0'");
+            $dup = $this->db->prepare("SELECT id FROM Sql_Post_Queue WHERE module='Items' AND record_id=? AND status IN ('PENDING','PROCESSING')");
+            $ins = $this->db->prepare("INSERT INTO Sql_Post_Queue (module, company_id, record_id, created_by) VALUES ('Items', ?, ?, ?)");
+            if (!$sel || !$dup || !$ins) throw new Exception($this->db->error);
+
+            foreach ($ids as $id) {
+                $id = (int) $id;
+                $sel->bind_param('i', $id);
+                if (!$sel->execute()) throw new Exception($sel->error);
+                $item = $sel->get_result()->fetch_assoc();
+                if (!$item) {
+                    $skipped++;
+                    continue;
+                }
+
+                $dup->bind_param('i', $id);
+                if (!$dup->execute()) throw new Exception($dup->error);
+                $dup->store_result();
+                if ($dup->num_rows > 0) {
+                    $skipped++;
+                    continue;
+                }
+
+                $companyId = (int) $item['company'];
+                $ins->bind_param('iis', $companyId, $id, $username);
+                if (!$ins->execute()) throw new Exception($ins->error);
+                $queued++;
+            }
+
+            $sel->close();
+            $dup->close();
+            $ins->close();
+            $this->db->commit();
+        } catch (Exception $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+
+        return ['queued' => $queued, 'skipped' => $skipped];
+    }
+
+    /**
      * Pull items of the company from SQL Account (GET {url}/items) and add or update them by item code.
      * Logged to Api_Log as PullItem.
      * @return array ['status' => 'success'|'failed', 'message' => ...]
@@ -861,9 +1167,13 @@ class ItemService extends BaseService {
                 $this->db->begin_transaction();
                 $counts = $this->upsertSqlItems($responseData['data'], $companyId);
                 $this->db->commit();
+                $message = 'Pulled ' . ($counts['added'] + $counts['updated']) . ' items (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['skipped'] . ' skipped with local changes not posted to SQL)';
+                if ($counts['noCategory'] > 0) {
+                    $message .= '. ' . $counts['noCategory'] . ' items have no category for their SQL stock group - pull categories first';
+                }
                 $result = [
                     'status'  => 'success',
-                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated']) . ' items (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated)',
+                    'message' => $message,
                 ];
             } catch (Exception $e) {
                 $this->db->rollback();
@@ -886,13 +1196,16 @@ class ItemService extends BaseService {
 
     /**
      * Add or update SQL Account items (with their UOM conversions) in the company, by item code.
-     * @return array ['added' => n, 'updated' => n]
+     * @return array ['added' => n, 'updated' => n, 'skipped' => n]
      */
     private function upsertSqlItems($rows, $companyId) {
         $added = 0;
         $updated = 0;
+        $skipped = 0;
+        $noCategory = 0;
         $seen = [];
         $units = [];
+        $categories = [];
 
         foreach ($rows as $row) {
             $code = trim((string) ($row['CODE'] ?? ''));
@@ -908,19 +1221,37 @@ class ItemService extends BaseService {
             $price = (float) ($row['REFPRICE'] ?? 0);
             $purchasePrice = $cost > 0 ? $cost : null;
             $sellingPrice  = $price > 0 ? $price : null;
+            // Category whose SQL stock group is the item's group; null keeps the current one
+            $categoryId = $this->getCategoryIdByStockGroup($row['STOCKGROUP'] ?? '', $companyId, $categories);
 
-            $stmt = $this->db->prepare("SELECT id, name FROM {$this->table} WHERE product_code=? AND company=? AND status='0'");
+            // The SQL code wins, so an item renamed locally after posting is not added twice
+            $stmt = $this->db->prepare("SELECT id, name, is_manual FROM {$this->table} WHERE (sql_product_code=? OR product_code=?) AND company=? AND status='0' ORDER BY (sql_product_code <=> ?) DESC, id LIMIT 1");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('si', $code, $companyId);
+            $stmt->bind_param('ssis', $code, $code, $companyId, $code);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $existing = $stmt->get_result()->fetch_assoc();
             $stmt->close();
 
+            if ($existing && $existing['is_manual'] === 'Y') {
+                // Local changes not posted to SQL yet - do not overwrite them, only remember the SQL code
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_product_code=? WHERE id=?");
+                if (!$stmt) throw new Exception($this->db->error);
+                $stmt->bind_param('si', $code, $existing['id']);
+                if (!$stmt->execute()) throw new Exception($stmt->error);
+                $stmt->close();
+                $skipped++;
+                continue;
+            }
+
+            if ($categoryId === null) {
+                $noCategory++;
+            }
+
             if ($existing) {
                 $productId = (int) $existing['id'];
-                $stmt = $this->db->prepare("UPDATE {$this->table} SET name=?, uom=?, purchase_price=COALESCE(?, purchase_price), selling_price=COALESCE(?, selling_price), is_manual='N', modified_by=? WHERE id=?");
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET name=?, uom=?, category=COALESCE(?, category), purchase_price=COALESCE(?, purchase_price), selling_price=COALESCE(?, selling_price), sql_product_code=?, is_manual='N', modified_by=? WHERE id=?");
                 if (!$stmt) throw new Exception($this->db->error);
-                $stmt->bind_param('siddsi', $name, $uom, $purchasePrice, $sellingPrice, $this->username, $productId);
+                $stmt->bind_param('siiddssi', $name, $uom, $categoryId, $purchasePrice, $sellingPrice, $code, $this->username, $productId);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
 
@@ -932,9 +1263,9 @@ class ItemService extends BaseService {
                 }
                 $updated++;
             } else {
-                $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, name, uom, purchase_price, selling_price, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, product_code, sql_product_code, name, uom, category, purchase_price, selling_price, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 if (!$stmt) throw new Exception($this->db->error);
-                $stmt->bind_param('issiddss', $companyId, $code, $name, $uom, $purchasePrice, $sellingPrice, $this->username, $this->username);
+                $stmt->bind_param('isssiiddss', $companyId, $code, $code, $name, $uom, $categoryId, $purchasePrice, $sellingPrice, $this->username, $this->username);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $productId = $stmt->insert_id;
                 $stmt->close();
@@ -962,7 +1293,33 @@ class ItemService extends BaseService {
             }
         }
 
-        return ['added' => $added, 'updated' => $updated];
+        return ['added' => $added, 'updated' => $updated, 'skipped' => $skipped, 'noCategory' => $noCategory];
+    }
+
+    /**
+     * The company's active category linked to this SQL stock group. Null when blank or not found.
+     */
+    private function getCategoryIdByStockGroup($group, $companyId, &$cache) {
+        $group = trim((string) $group);
+        if ($group === '') {
+            return null;
+        }
+        if (array_key_exists($group, $cache)) {
+            return $cache[$group];
+        }
+
+        $stmt = $this->db->prepare("SELECT id FROM Product_Categories WHERE company=? AND sql_stock_group=? AND status='0' ORDER BY id LIMIT 1");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param('is', $companyId, $group);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        $cache[$group] = null;
+        if ($row) {
+            $cache[$group] = (int) $row['id'];
+        }
+        return $cache[$group];
     }
 
     /**

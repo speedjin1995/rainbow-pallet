@@ -1,6 +1,6 @@
 <?php
 /**
- * Posts the customers and suppliers queued in Sql_Post_Queue to SQL Account, 25 per SQL login.
+ * Posts the customers, suppliers and items queued in Sql_Post_Queue to SQL Account, 25 per SQL login.
  * CLI only. Run it every minute from cron, once per tenant database:
  *   php /path/to/php/cron/sqlPostQueue.php rainbowpallet
  */
@@ -16,6 +16,7 @@ if (!preg_match('/^[a-z0-9_]+$/i', $tenant)) {
 
 require_once __DIR__ . '/../services/CustomerService.php';
 require_once __DIR__ . '/../services/SupplierService.php';
+require_once __DIR__ . '/../services/ItemService.php';
 
 define('QUEUE_BATCH_SIZE', 25);
 define('QUEUE_MAX_ATTEMPTS', 3);
@@ -133,7 +134,7 @@ if (!$locked || (int) $locked['locked'] !== 1) {
 $lockDb->query("UPDATE Sql_Post_Queue SET status='PENDING' WHERE status='PROCESSING'");
 
 $deadline = time() + QUEUE_MAX_SECONDS;
-$modules = ['Customer' => 'CustomerService', 'Supplier' => 'SupplierService'];
+$modules = ['Customer' => 'CustomerService', 'Supplier' => 'SupplierService', 'Items' => 'ItemService'];
 foreach ($modules as $module => $serviceClass) {
     // SQL could not be reached: the other modules would fail the same way, so stop this run
     if (!queueRun($tenant, $module, $serviceClass, $deadline)) {

@@ -192,6 +192,10 @@
                                                                 <label for="description" class="form-label mb-1"><?=$languageArray['description_code'][$language]?></label>
                                                                 <input type="text" class="form-control" id="description" name="description" placeholder="<?=$languageArray['description_code'][$language]?>">
                                                             </div>
+                                                            <div class="col-md-4">
+                                                                <label for="sqlProductCode" class="form-label mb-1"><?=$languageArray['sql_product_code_code'][$language] ?? 'SQL Item Code'?></label>
+                                                                <input type="text" class="form-control" id="sqlProductCode" name="sqlProductCode" placeholder="<?=$languageArray['sql_product_code_code'][$language] ?? 'SQL Item Code'?>" readonly>
+                                                            </div>
                                                             <div class="col-12 d-flex align-items-center gap-2 mt-3">
                                                                 <i class="ri-equalizer-line text-primary fs-16"></i>
                                                                 <h6 class="mb-0 text-primary"><?=$languageArray['variance_type_code'][$language]?></h6>
@@ -450,7 +454,7 @@
                                                                     </ul>
                                                                 </div>
                                                                 <?php endif; ?>
-                                                                <?php if(hasModulePermission('Master Data', 'Items', ['pull_from_sql'])): ?>
+                                                                <?php if(hasModulePermission('Master Data', 'Items', ['pull_from_sql']) || hasModulePermission('Master Data', 'Items', ['post_to_sql'])): ?>
                                                                 <div class="dropdown">
                                                                     <button type="button" class="btn btn-warning dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                                                                         <i class="ri-database-2-line align-middle me-1"></i> SQL
@@ -458,6 +462,9 @@
                                                                     <ul class="dropdown-menu dropdown-menu-end">
                                                                         <?php if(hasModulePermission('Master Data', 'Items', ['pull_from_sql'])): ?>
                                                                         <li><button type="button" id="pullSql" class="dropdown-item"><i class="ri-download-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['pull_from_sql_code'][$language] ?? 'Pull From SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Items', ['post_to_sql'])): ?>
+                                                                        <li><button type="button" id="postSqlBulk" class="dropdown-item"><i class="ri-upload-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['post_to_sql_code'][$language]?></button></li>
                                                                         <?php endif; ?>
                                                                     </ul>
                                                                 </div>
@@ -598,6 +605,11 @@
             $('#selectAllCheckbox').on('change', function() {
                 var checkboxes = $('#productTable tbody input[type="checkbox"]');
                 checkboxes.prop('checked', $(this).prop('checked')).trigger('change');
+            });
+
+            // Show why the last Post To SQL failed
+            $('#productTable').on('click', '.sql-fail-badge', function() {
+                toastr.error($('<div>').text($(this).data('reason')).html(), <?=json_encode($languageArray['sql_post_failed_code'][$language])?>);
             });
 
             // Initialize all Select2 elements in the modal
@@ -771,6 +783,7 @@
                 $('#addModal').find('#productCode').val("");
                 $('#addModal').find('#productName').val("");
                 $('#addModal').find('#description').val("");
+                $('#addModal').find('#sqlProductCode').val("");
                 $('#addModal').find('#varianceType').val("");
                 $('#addModal').find('#high').val("0");
                 $('#addModal').find('#low').val("0");
@@ -892,6 +905,55 @@
                 }).fail(function(){
                     toastr["error"]("Failed to pull from SQL", "Failed:");
                 }).always(function(){
+                    button.prop('disabled', false);
+                    $('#spinnerLoading').hide();
+                });
+            });
+
+            $('#postSqlBulk').on('click', function () {
+                var selectedIds = [];
+
+                $("#productTable tbody input[type='checkbox']").each(function () {
+                    if (this.checked) {
+                        selectedIds.push($(this).val());
+                    }
+                });
+
+                var confirmText = <?=json_encode($languageArray['confirm_post_sql_code'][$language])?>;
+                var type = 'ALL';
+                if (selectedIds.length > 0) {
+                    confirmText = <?=json_encode($languageArray['confirm_post_sql_items_code'][$language])?>;
+                    type = 'MULTI';
+                }
+                if (!confirm(confirmText)) {
+                    return;
+                }
+
+                var button = $(this);
+                button.prop('disabled', true);
+                $('#spinnerLoading').show();
+
+                $.post('php/modules/item/index.php', {
+                    action: 'postBulk',
+                    type: type,
+                    userID: selectedIds,
+                    companyId: $('#companySearch').val() || '',
+                    itemCode: $('#itemCodeSearch').val() || '',
+                    itemName: $('#itemNameSearch').val() || ''
+                }, function (data) {
+                    var obj = JSON.parse(data);
+
+                    if (obj.status === 'success') {
+                        toastr["success"](obj.message, "Success:");
+                    }
+                    else {
+                        toastr["error"](obj.message, "Failed:");
+                    }
+                    $('#selectAllCheckbox').prop('checked', false);
+                    table.ajax.reload();
+                }).fail(function () {
+                    toastr["error"]("Failed to post to SQL", "Failed:");
+                }).always(function () {
                     button.prop('disabled', false);
                     $('#spinnerLoading').hide();
                 });
@@ -1164,7 +1226,14 @@
                             if (type !== 'display') {
                                 return data;
                             }
-                            return titleCell(row.name, row.product_code);
+                            var badge = '';
+                            if (row.sql_queue_status === 'FAILED') {
+                                var reason = $('<div>').text(row.sql_queue_message).html().replace(/"/g, '&quot;');
+                                badge = '<span class="badge bg-danger sql-fail-badge" role="button" title="' + reason + '" data-reason="' + reason + '"><?=$languageArray['sql_post_failed_code'][$language]?></span>';
+                            } else if (row.sql_queue_status === 'PENDING' || row.sql_queue_status === 'PROCESSING') {
+                                badge = '<span class="badge bg-warning text-dark"><?=$languageArray['sql_queued_code'][$language]?></span>';
+                            }
+                            return titleCell(row.name, row.product_code) + badge;
                         }
                     },
                     { data: 'category_name' },
@@ -1174,7 +1243,7 @@
                         orderable: false,
                         responsivePriority: 1,
                         render: function ( data, type, row ) {
-                            if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Items'] && ['edit', 'cancelled', 'manage_price'].some(p => permissions['Master Data']['Items'].includes(p)))) {
+                            if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Items'] && ['edit', 'cancelled', 'manage_price', 'post_to_sql'].some(p => permissions['Master Data']['Items'].includes(p)))) {
                                 var buttons = `
                                     <div class="dropdown d-inline-block">
                                         <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -1209,6 +1278,15 @@
                                             </li>`;
                                 }
 
+                                if (row.is_manual === 'Y' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Items'] && permissions['Master Data']['Items'].includes('post_to_sql')))) {
+                                    buttons += `
+                                            <li>
+                                                <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
+                                                    <i class="ri-upload-cloud-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['post_to_sql_code'][$language]?>
+                                                </a>
+                                            </li>`;
+                                }
+
                                 buttons += `
                                         </ul>
                                     </div>`;
@@ -1228,6 +1306,29 @@
             });
         }
 
+        function postToSql(id){
+            if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language])?>)) {
+                return;
+            }
+
+            $('#spinnerLoading').show();
+            $.post('php/modules/item/index.php', {action: 'post', id: id}, function(data){
+                var obj = JSON.parse(data);
+
+                if (obj.status === 'success') {
+                    toastr["success"](obj.message, "Success:");
+                    table.ajax.reload();
+                }
+                else {
+                    toastr["error"](obj.message, "Failed:");
+                }
+            }).fail(function(){
+                toastr["error"]("Failed to post to SQL", "Failed:");
+            }).always(function(){
+                $('#spinnerLoading').hide();
+            });
+        }
+
         function edit(id){
             $('#spinnerLoading').show();
             $.post('php/modules/item/index.php', {action: 'get', id: id}, function(data)
@@ -1240,6 +1341,7 @@
                     $('#addModal').find('#productCode').val(itemData.product_code);
                     $('#addModal').find('#productName').val(itemData.name);
                     $('#addModal').find('#description').val(itemData.description);
+                    $('#addModal').find('#sqlProductCode').val(itemData.sql_product_code);
                     $('#addModal').find('#varianceType').val(itemData.variance).trigger('change');
                     $('#addModal').find('#high').val(itemData.high || 0);
                     $('#addModal').find('#low').val(itemData.low || 0);
