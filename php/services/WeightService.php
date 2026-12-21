@@ -876,7 +876,7 @@ class WeightService extends BaseService {
             $total += $r['nett_weight1'];
         }
         $stmt->close();
-        return ['weights' => $weights, 'totalDeliverAmt' => $total];
+        return array_merge(['weights' => $weights, 'totalDeliverAmt' => $total], $this->getItemUom($row['product_code'], $row['company_id']));
     }
 
     private function getGrWeighingData($row, $fromDate, $toDate) {
@@ -894,7 +894,13 @@ class WeightService extends BaseService {
             $total += floatval($r['final_weight']);
         }
         $stmt->close();
-        return ['weights' => $weights, 'total_final_weight' => $total];
+        return array_merge(['weights' => $weights, 'total_final_weight' => $total], $this->getItemUom($row['raw_mat_code'], $row['company_id']));
+    }
+
+    // The item's UOM for the DO / GR expandable row: uom and uom_per_mt (units in 1 MT), as posted to SQL
+    private function getItemUom($productCode, $companyId) {
+        $uom = $this->itemService->getSqlUom($productCode, $companyId);
+        return ['uom' => $uom['uom'], 'uom_per_mt' => $uom['perMt']];
     }
 
     private function syncReplacementContainer($f) {

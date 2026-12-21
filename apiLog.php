@@ -128,7 +128,7 @@ if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
                                         <h5 class="card-title mb-0 text-white"><?=$languageArray['previous_records_code'][$language]?></h5>
                                     </div>
                                     <div class="card-body">
-                                            <table id="dataTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                            <table id="dataTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                 <thead>
                                                     <tr>
                                                         <th><?=$languageArray['service_name_code'][$language]?></th>

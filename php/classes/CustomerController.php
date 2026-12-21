@@ -42,8 +42,17 @@ class CustomerController extends BaseController {
             'addressLine1' => $this->getPost('addressLine1'),
             'addressLine2' => $this->getPost('addressLine2'),
             'addressLine3' => $this->getPost('addressLine3'),
+            'addressLine4' => $this->getPost('addressLine4'),
+            'postcode' => $this->getPost('postcode'),
+            'city' => $this->getPost('city'),
+            'state' => $this->getPost('state'),
+            'country' => $this->getPost('country'),
             'phoneNo'      => $this->getPost('phoneNo'),
             'faxNo'        => $this->getPost('faxNo'),
+            'mobileNo'     => $this->getPost('mobileNo'),
+            'phoneNo2'     => $this->getPost('phoneNo2'),
+            'faxNo2'       => $this->getPost('faxNo2'),
+            'email'        => $this->getPost('email'),
             'contactName'  => $this->getPost('contactName'),
             'icNo'         => $this->getPost('icNo'),
             'tinNo'        => $this->getPost('tinNo'),
@@ -146,6 +155,101 @@ class CustomerController extends BaseController {
         } else {
             $this->failed($result['message']);
         }
+    }
+
+    public function handlePost() {
+        if (!hasModulePermission('Master Data', 'Customer', ['post_to_sql'])) {
+            $this->failed('You do not have permission to post to SQL');
+        }
+
+        $id = intval($this->getPost('id', 0));
+        $customer = $id > 0 ? $this->service->get($id) : null;
+        if (empty($customer)) {
+            $this->failed('Record not found');
+        }
+
+        // Restricted users may only post their own company's customers
+        if (!hasModulePermission('Master Data', 'Customer', ['view_all_companies']) && (int) $customer['company'] !== (int) ($_SESSION['company_id'] ?? 0)) {
+            $this->failed('Record not found');
+        }
+
+        try {
+            $result = $this->service->postToSql($id);
+        } catch (Exception $e) {
+            error_log('Customer post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to post customer to SQL');
+        }
+
+        if ($result['status'] === 'success') {
+            $this->success($result['message']);
+        } else {
+            $this->failed($result['message']);
+        }
+    }
+
+    // Queue many customers for posting: every ticked one (type MULTI, even if already in SQL - it updates SQL) or every unposted customer matching the filters (type ALL)
+    public function handlePostBulk() {
+        if (!hasModulePermission('Master Data', 'Customer', ['post_to_sql'])) {
+            $this->failed('You do not have permission to post to SQL');
+        }
+
+        $viewAll = hasModulePermission('Master Data', 'Customer', ['view_all_companies']);
+        $onlyCompany = 0;
+        if (!$viewAll) {
+            $onlyCompany = (int) ($_SESSION['company_id'] ?? 0);
+        }
+
+        $ids = [];
+        try {
+            if (($this->getPost('type') ?? '') === 'MULTI') {
+                $ticked = $_POST['userID'] ?? [];
+                if (!is_array($ticked)) {
+                    $ticked = [$ticked];
+                }
+                foreach ($ticked as $tickedId) {
+                    $customer = $this->service->get(intval($tickedId));
+                    if (empty($customer) || $customer['status'] != '0') {
+                        continue;
+                    }
+                    if ($onlyCompany > 0 && (int) $customer['company'] !== $onlyCompany) {
+                        continue;
+                    }
+                    $ids[] = (int) $customer['id'];
+                }
+            } else {
+                $ids = $this->service->getUnpostedIds(
+                    intval($this->getPost('companyId', 0)),
+                    (string) $this->getPost('customerCode', ''),
+                    (string) $this->getPost('customerName', ''),
+                    $onlyCompany
+                );
+            }
+        } catch (Exception $e) {
+            error_log('Customer bulk post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to post customers to SQL');
+        }
+
+        if (count($ids) === 0) {
+            $this->failed('No customers to post');
+        }
+
+        // Posting takes one SQL login per batch - the cron worker (php/cron/sqlPostQueue.php) does it
+        try {
+            $queue = $this->service->enqueueSqlPost($ids, $this->username);
+        } catch (Exception $e) {
+            error_log('Customer bulk post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to queue customers for SQL');
+        }
+
+        if ($queue['queued'] === 0) {
+            $this->failed('These customers are already queued for SQL');
+        }
+
+        $message = $queue['queued'] . ' customers queued for SQL. They will be posted within a few minutes.';
+        if ($queue['skipped'] > 0) {
+            $message .= ' (' . $queue['skipped'] . ' already queued)';
+        }
+        $this->success($message);
     }
 }
 ?>

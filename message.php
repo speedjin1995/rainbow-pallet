@@ -60,82 +60,50 @@
                                         <div class="modal-dialog modal-dialog-scrollable modal-lg">
                                             <div class="modal-content">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?></h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                                                    </button>
+                                                <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                                                </button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <form role="form" id="messageForm" class="needs-validation" novalidate autocomplete="off">
-                                                        <div class=" row col-12">
-                                                            <div class="col-xxl-12 col-lg-12">
-                                                                <div class="card bg-light">
-                                                                    <div class="card-body">
-                                                                        <div class="row">
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="keyCode" class="col-sm-4 col-form-label"><?=$languageArray['message_code_code'][$language] ?> *</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="keyCode" name="keyCode" placeholder="<?=$languageArray['message_code_code'][$language] ?>" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="englishDecs" class="col-sm-4 col-form-label">English *</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="englishDecs" name="englishDecs" placeholder="English" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="chineseDecs" class="col-sm-4 col-form-label">中文</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="chineseDecs" name="chineseDecs" placeholder="中文">
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="malayDecs" class="col-sm-4 col-form-label">Bahasa Malaysia</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="malayDecs" name="malayDecs" placeholder="Bahasa">
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="nepaliDecs" class="col-sm-4 col-form-label">नेपाली</label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="nepaliDecs" name="nepaliDecs" placeholder="नेपाली">
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>                                                                      
-                                                                            <input type="hidden" class="form-control" id="keyId" name="keyId">                                                                                                                                                         
-                                                                        </div>
-                                                                    </div>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-md-6">
+                                                                <label for="keyCode" class="form-label mb-1"><?=$languageArray['message_code_code'][$language] ?> *</label>
+                                                                <input type="text" class="form-control" id="keyCode" name="keyCode" placeholder="<?=$languageArray['message_code_code'][$language] ?>" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?>
                                                                 </div>
                                                             </div>
-
-                                                        </div>
-                                                        
-                                                        <div class="col-lg-12">
-                                                            <div class="hstack gap-2 justify-content-end">
-                                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                                                                <button type="button" class="btn btn-success" id="submitMessage"><?=$languageArray['submit_code'][$language]?></button>
+                                                            <div class="col-md-6">
+                                                                <label for="englishDecs" class="form-label mb-1">English *</label>
+                                                                <input type="text" class="form-control" id="englishDecs" name="englishDecs" placeholder="English" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?>
+                                                                </div>
                                                             </div>
-                                                        </div><!--end col-->                                                               
+                                                            <div class="col-md-6">
+                                                                <label for="chineseDecs" class="form-label mb-1">中文</label>
+                                                                <input type="text" class="form-control" id="chineseDecs" name="chineseDecs" placeholder="中文">
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="malayDecs" class="form-label mb-1">Bahasa Malaysia</label>
+                                                                <input type="text" class="form-control" id="malayDecs" name="malayDecs" placeholder="Bahasa">
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="nepaliDecs" class="form-label mb-1">नेपाली</label>
+                                                                <input type="text" class="form-control" id="nepaliDecs" name="nepaliDecs" placeholder="नेपाली">
+                                                            </div>
+                                                        </div>
+                                                        <input type="hidden" class="form-control" id="keyId" name="keyId">
                                                     </form>
                                                 </div>
-                                            </div><!-- /.modal-content -->
-                                        </div><!-- /.modal-dialog -->
-                                    </div><!-- /.modal -->
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                                                    <button type="button" class="btn btn-success" id="submitMessage"><?=$languageArray['submit_code'][$language]?></button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div> <!-- end row-->
 
@@ -162,10 +130,9 @@
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="messageTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="messageTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
-                                                                    <th>No.</th>
                                                                     <th><?=$languageArray['message_code_code'][$language] ?></th>
                                                                     <th>English</th>
                                                                     <th>中文</th>
@@ -241,13 +208,11 @@ $(function () {
         'processing': true,
         'serverSide': true,
         'serverMethod': 'post',
-        'order': [[ 1, 'asc' ]],
-        'columnDefs': [ { orderable: false, targets: [0] }],
+        'order': [[ 0, 'asc' ]],
         'ajax': {
             'url':'php/modules/message/index.php?action=getAll'
         },
         'columns': [
-            { data: 'counter' },
             { data: 'message_key_code' },
             { data: 'en' },
             { data: 'zh' },
@@ -255,6 +220,8 @@ $(function () {
             { data: 'ne' },
             { 
                 data: 'id',
+                orderable: false,
+                responsivePriority: 1,
                 render: function ( data, type, row ) {
                     if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Translation'] && permissions['Master Data']['Translation'].includes('edit', 'cancelled'))) {
                         var buttons = `

@@ -284,7 +284,11 @@ if (!$viewAllCompanies) {
                                                     </div> 
                                                 </div>
                                                 <div class="card-body">
-                                                    <table id="dataTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                    <div id="auditLogHint" class="text-center text-muted py-5">
+                                                        <i class="ri-search-line fs-1 d-block mb-2"></i>
+                                                        <?=$languageArray['audit_log_search_hint_code'][$language] ?? 'Choose the filters above and click Search to view records'?>
+                                                    </div>
+                                                    <table id="dataTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                         <thead>
                                                             <tr id="headerRow">
                                                             <!-- Column names will be dynamically updated here -->
@@ -626,6 +630,8 @@ $(function () {
                     title: (response.columnTitles && response.columnTitles[i]) || column
                 }));
 
+                $('#auditLogHint').hide();
+
                 // Initialize DataTable with dynamic columns
                 table = $("#dataTable").DataTable({
                     data: response.dataTable,
@@ -633,11 +639,15 @@ $(function () {
                     responsive: true,
                     autoWidth: false,
                     processing: true,
-                    searching: true
+                    searching: true,
+                    language: {
+                        emptyTable: '<?=$languageArray['no_record_code'][$language]?>'
+                    }
                 });
             },
             error: function (error) {
                 console.error("Error fetching data:", error);
+                toastr.error("Something went wrong", "Failed:");
             }
         });
     }

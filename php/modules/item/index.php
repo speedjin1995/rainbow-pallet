@@ -22,6 +22,8 @@ switch ($action) {
     case 'downloadTemplate': $controller->downloadTemplate(); break;
     case 'list':      $controller->handleList(); break;
     case 'pull':      $controller->pull(); break;
+    case 'post':      $controller->handlePost(); break;
+    case 'postBulk':  $controller->handlePostBulk(); break;
     case 'getPrices': $controller->getPrices(); break;
     case 'savePrices': $controller->savePrices(); break;
     default:

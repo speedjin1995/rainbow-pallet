@@ -2,56 +2,55 @@
 require_once __DIR__ . '/../SqlPayloadBuilder.php';
 
 /**
- * Builds SQL Connector delivery orders: [{DO_NUMBER, items: [...]}], one DO per delivery_no.
- * The API takes the DO header (customer, date, shipper) from the first item.
+ * Builds SQL Connector delivery orders: [{DO_NUMBER, items: [one item]}], one DO per row (in row order),
+ * so each weighing / sawn timber detail is its own DO in SQL. DO_NUMBER = delivery_no, so entries can share it;
+ * results are matched back to rows by the entry's index.
  */
 class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
 
     /**
-     * Weighings as DOs: one item per weighing, QTY = nett weight in MT
+     * Weighings as DOs: one item per weighing, QTY = nett weight in the item's UOM
+     * Rows come from DeliveryOrderService::prepareForPost (qty_mt, sql_uom, uom_per_mt, project_code)
      */
     public function fromWeighings($rows) {
         $orders = [];
         foreach ($rows as $row) {
-            $this->addItem($orders, $row, $row['product_name'], (float) $row['nett_weight1'] / 1000, 2, $row['transaction_date']);
+            $this->addItem($orders, $row, $row['product_name'], 2, $row['transaction_date']);
         }
-        return array_values($orders);
+        return $orders;
     }
 
     /**
-     * Sawn timber details as DOs: one item per detail, QTY = the detail's tons
+     * Sawn timber details as DOs: one item per detail, QTY = the detail's tons in the item's UOM
      * (4 decimals, so a small item doesn't round to 0), DESCRIPTION = sawnTimberDescription()
      */
     public function fromSawnTimber($rows) {
         $orders = [];
         foreach ($rows as $row) {
-            $this->addItem($orders, $row, $this->sawnTimberDescription($row), (float) $row['tons'], 4, $row['transaction_date'] ?: $row['record_date']);
+            $this->addItem($orders, $row, $this->sawnTimberDescription($row), 4, $row['transaction_date'] ?: $row['record_date']);
         }
-        return array_values($orders);
+        return $orders;
     }
 
     /**
-     * Add one item to its DO. A DO needs a DO number and belongs to one customer.
+     * Add one DO holding this one item. A DO needs a DO number.
+     * unit_price is per MT: QTY and UNITPRICE are both converted to the item's UOM, so AMOUNT stays the same.
      */
-    private function addItem(&$orders, $row, $description, $qty, $qtyDecimals, $docDate) {
+    private function addItem(&$orders, $row, $description, $qtyDecimals, $docDate) {
         $doNumber = trim((string) ($row['delivery_no'] ?? ''));
         if ($doNumber === '') {
             throw new Exception($row['transaction_id'] . ': no DO number');
         }
 
-        $customerCode = $row['customer_code'] ?? '';
-        if (isset($orders[$doNumber]) && $orders[$doNumber]['items'][0]['CODE'] !== $customerCode) {
-            throw new Exception($doNumber . ': used by more than one customer');
-        }
-
         $plantCode = $row['plant_code'];
         $unitPrice = (float) ($row['unit_price'] ?? 0);
-        $orders[$doNumber]['DO_NUMBER'] = $doNumber;
-        $orders[$doNumber]['items'][] = [
+        $qtyMt     = round((float) $row['qty_mt'], $qtyDecimals);
+        $uomPerMt  = $row['uom_per_mt'];
+        $orders[] = ['DO_NUMBER' => $doNumber, 'items' => [[
             'DOCREF2'      => $row['transaction_id'],
             'DOCDATE'      => self::formatDocDate($docDate),
             'DESCRIPTION2' => $row['lorry_plate_no1'],
-            'CODE'         => $customerCode,
+            'CODE'         => $row['customer_code'] ?? '',
             'COMPANYNAME'  => $row['customer_name'],
             'ITEMCODE'     => $row['product_code'],
             'DESCRIPTION'  => $description,
@@ -60,14 +59,13 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
             'DOCREF1'      => '',
             'DOCNOEX'      => trim((string) ($row['purchase_order'] ?? '')),
             'REMARK1'      => $doNumber,
-            'QTY'          => round($qty, $qtyDecimals),
-            'UOM'          => self::UOM,
-            'PROJECT'      => $plantCode,
+            'QTY'          => round($qtyMt * $uomPerMt, $qtyDecimals),
+            'UOM'          => $row['sql_uom'],
+            'PROJECT'      => $row['project_code'],
             'LOCATION'     => $plantCode,
-            'UNITPRICE'    => round($unitPrice, 2),
-            'AMOUNT'       => round($qty * $unitPrice, 2),
-            'SO_NUMBER'    => '',
-        ];
+            'UNITPRICE'    => round($unitPrice / $uomPerMt, 8),
+            'AMOUNT'       => round($qtyMt * $unitPrice, 2),
+        ]]];
     }
 
     /**

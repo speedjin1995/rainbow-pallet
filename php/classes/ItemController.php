@@ -272,6 +272,100 @@ class ItemController extends BaseController {
         }
     }
 
+    public function handlePost() {
+        if (!hasModulePermission('Master Data', 'Items', ['post_to_sql'])) {
+            $this->failed('You do not have permission to post to SQL');
+        }
+
+        $id = intval($this->getPost('id', 0));
+        $item = $id > 0 ? $this->itemService->get($id) : null;
+        if (empty($item)) {
+            $this->failed('Record not found');
+        }
+
+        // Restricted users may only post their own company's items
+        if (!hasModulePermission('Master Data', 'Items', ['view_all_companies']) && (int) $item['company'] !== (int) ($_SESSION['company_id'] ?? 0)) {
+            $this->failed('Record not found');
+        }
+
+        try {
+            $result = $this->itemService->postToSql($id);
+        } catch (Exception $e) {
+            error_log('Item post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to post item to SQL');
+        }
+
+        if ($result['status'] === 'success') {
+            $this->success($result['message']);
+        } else {
+            $this->failed($result['message']);
+        }
+    }
+
+    // Queue many items for posting: every ticked one (type MULTI, even if already in SQL - it updates SQL) or every unposted item matching the filters (type ALL)
+    public function handlePostBulk() {
+        if (!hasModulePermission('Master Data', 'Items', ['post_to_sql'])) {
+            $this->failed('You do not have permission to post to SQL');
+        }
+
+        $onlyCompany = 0;
+        if (!hasModulePermission('Master Data', 'Items', ['view_all_companies'])) {
+            $onlyCompany = (int) ($_SESSION['company_id'] ?? 0);
+        }
+
+        $ids = [];
+        try {
+            if (($this->getPost('type') ?? '') === 'MULTI') {
+                $ticked = $_POST['userID'] ?? [];
+                if (!is_array($ticked)) {
+                    $ticked = [$ticked];
+                }
+                foreach ($ticked as $tickedId) {
+                    $item = $this->itemService->get(intval($tickedId));
+                    if (empty($item) || $item['status'] != '0') {
+                        continue;
+                    }
+                    if ($onlyCompany > 0 && (int) $item['company'] !== $onlyCompany) {
+                        continue;
+                    }
+                    $ids[] = (int) $item['id'];
+                }
+            } else {
+                $ids = $this->itemService->getUnpostedIds(
+                    intval($this->getPost('companyId', 0)),
+                    (string) $this->getPost('itemCode', ''),
+                    (string) $this->getPost('itemName', ''),
+                    $onlyCompany
+                );
+            }
+        } catch (Exception $e) {
+            error_log('Item bulk post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to post items to SQL');
+        }
+
+        if (count($ids) === 0) {
+            $this->failed('No items to post');
+        }
+
+        // Posting takes one SQL login per batch - the cron worker (php/cron/sqlPostQueue.php) does it
+        try {
+            $queue = $this->itemService->enqueueSqlPost($ids, $this->username);
+        } catch (Exception $e) {
+            error_log('Item bulk post to SQL: ' . $e->getMessage());
+            $this->failed('Failed to queue items for SQL');
+        }
+
+        if ($queue['queued'] === 0) {
+            $this->failed('These items are already queued for SQL');
+        }
+
+        $message = $queue['queued'] . ' items queued for SQL. They will be posted within a few minutes.';
+        if ($queue['skipped'] > 0) {
+            $message .= ' (' . $queue['skipped'] . ' already queued)';
+        }
+        $this->success($message);
+    }
+
     public function pull() {
         if (!hasModulePermission('Master Data', 'Items', ['pull_from_sql'])) {
             $this->failed('You do not have permission to pull from SQL');

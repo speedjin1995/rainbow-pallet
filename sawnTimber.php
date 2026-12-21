@@ -224,7 +224,7 @@ require_once "components/sawnTimberModal/data.php";
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['sawn_timber_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
                                                                 <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['export'])): ?>
                                                                 <button type="button" id="exportExcel" class="btn btn-success waves-effect waves-light">
                                                                     <i class="ri-file-excel-line align-middle me-1"></i>
@@ -233,9 +233,9 @@ require_once "components/sawnTimberModal/data.php";
                                                                 <?php endif; ?>
 
                                                                 <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['cancelled'])): ?>
-                                                                <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
+                                                                <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
                                                                     <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                                    <?=$languageArray['delete_code'][$language]?>
+                                                                    <?=$languageArray['delete_code'][$language]?> <span id="selectedCount"></span>
                                                                 </button>
                                                                 <?php endif; ?>
 
@@ -249,7 +249,7 @@ require_once "components/sawnTimberModal/data.php";
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="sawnTimberTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="sawnTimberTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
@@ -326,16 +326,11 @@ require_once "components/sawnTimberModal/data.php";
         //Date picker
         $('#fromDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: yesterday
         });
 
         $('#toDateSearch').flatpickr({
             dateFormat: "d-m-Y",
-            dateFormat: "d-m-Y",
-            enableTime: true,
-            time_24hr: true,
             defaultDate: today
         });
 
@@ -536,14 +531,25 @@ require_once "components/sawnTimberModal/data.php";
                 { data: 'total_pieces' },
                 { data: 'total_tons' },
                 { data: 'id', orderable: false, className: 'sawn-action-cell', responsivePriority: 1, render: function(data) {
-                    var buttons = '';
+                    // One action button with a dropdown, same as the Delivery Order tables
+                    var items = '';
                     <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['edit'])): ?>
-                    buttons += '<button class="btn btn-sm btn-warning me-1" onclick="editRecord(\'' + data + '\')"><i class="fas fa-pen"></i></button>';
+                    items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); editRecord(\'' + data + '\')"><i class="fas fa-pen align-middle me-1"></i> <?=$languageArray['edit_code'][$language]?></a></li>';
                     <?php endif; ?>
                     <?php if(hasModulePermission('Sawn Timber', 'Sawn Timber', ['cancelled'])): ?>
-                    buttons += '<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'' + data + '\')"><i class="fa fa-times"></i></button>';
+                    items += '<li><a class="dropdown-item" onclick="event.stopPropagation(); deleteRecord(\'' + data + '\')"><i class="fa fa-times align-middle me-1"></i> <?=$languageArray['delete_code'][$language]?></a></li>';
                     <?php endif; ?>
-                    return buttons;
+                    if (items === '') {
+                        return '';
+                    }
+                    return `
+                        <div class="dropdown d-inline-block">
+                            <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="ri-more-fill align-middle"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">${items}</ul>
+                        </div>
+                    `;
                 }}
             ]
         });

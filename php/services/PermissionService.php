@@ -380,11 +380,16 @@ class PermissionService extends BaseService {
                 // ['Payment Voucher', 'Accounting'], 
                 ['Delivery Order', 'Accounting'], 
                 ['Goods Received', 'Accounting'],
+                ['Customer', 'Master Data'],
+                ['Supplier', 'Master Data'],
+                ['Items', 'Master Data'],
+                ['Product Category', 'Master Data'],
             ]],
             ['name' => 'pull_from_sql', 'modules' => [
                 ['Customer', 'Master Data'],
                 ['Supplier', 'Master Data'],
                 ['Items', 'Master Data'],
+                ['Product Category', 'Master Data'],
             ]],
             ['name' => 'document_number', 'modules' => [
                 ['Companies', 'Master Data'],

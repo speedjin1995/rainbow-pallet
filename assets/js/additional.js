@@ -65,11 +65,111 @@ function displayWeightMT(value, decimals) {
     return (decimals === undefined ? mt : mt.toFixed(decimals)) + ' MT';
 }
 
+// KG weight shown in an item's UOM (perMt = UOM units in 1 MT, e.g. 3000 KG -> "3000 KG"); MT when no UOM
+function displayWeightUom(value, uom, perMt, decimals) {
+    if (!uom || !perMt) {
+        return displayWeightMT(value, decimals);
+    }
+    var weight = parseFloat(value);
+    if (isNaN(weight)) {
+        return '';
+    }
+    var qty = parseFloat((weight / 1000 * perMt).toFixed(6));
+    return (decimals === undefined ? qty : qty.toFixed(decimals)) + ' ' + uom;
+}
+
+// Per MT price shown per item UOM (e.g. 100 per MT -> "0.10" per KG): at least 2 decimals, up to 6; "" when not a number
+function displayPricePerUom(pricePerMt, perMt) {
+    var price = parseFloat(pricePerMt) / (parseFloat(perMt) || 1);
+    if (isNaN(price)) {
+        return '';
+    }
+    return price.toFixed(6).replace(/(\.\d\d\d*?)0+$/, '$1');
+}
+
 // "code - name", or just the part that exists; "" when both are empty
 function displayPair(code, name) {
     return [displayValue(code), displayValue(name)].filter(function (part) {
         return part !== '';
     }).join(' - ');
+}
+
+// ─── Table cell helpers (master data lists) ─────────────────────────────────
+
+// Text made safe to put inside HTML; "" when empty
+function escapeHtml(text) {
+    return jQuery('<span>').text(displayValue(text)).html();
+}
+
+// Text made safe for an HTML attribute such as title="..."
+function escapeAttr(text) {
+    return escapeHtml(text).replace(/"/g, '&quot;');
+}
+
+// Grey dash for cells with no data, so blanks don't look like a broken layout
+function emptyCell() {
+    return '<span class="text-muted">–</span>';
+}
+
+// Main value on top, optional grey sub-line underneath
+function stackedCell(main, sub) {
+    if (!main && !sub) {
+        return emptyCell();
+    }
+    if (!main) {
+        return escapeHtml(sub);
+    }
+    var html = '<div>' + escapeHtml(main) + '</div>';
+    if (sub) {
+        html += '<div class="text-muted fs-12">' + escapeHtml(sub) + '</div>';
+    }
+    return html;
+}
+
+// Bold main value with a grey sub-line (e.g. name over code); extraHtml goes after the main value
+function titleCell(main, sub, extraHtml) {
+    var html = '<div class="fw-semibold">' + escapeHtml(main) + (extraHtml || '') + '</div>';
+    if (sub) {
+        html += '<div class="text-muted fs-12">' + escapeHtml(sub) + '</div>';
+    }
+    return html;
+}
+
+// One line per [prefixHtml, value] pair, empty values skipped
+function listCell(items) {
+    var html = items.filter(function (item) {
+        return item[1];
+    }).map(function (item) {
+        return '<div>' + item[0] + escapeHtml(item[1]) + '</div>';
+    }).join('');
+    if (!html) {
+        return emptyCell();
+    }
+    return html;
+}
+
+// Bulk Delete button (#multiDeactivate or #multiDelete): disabled until rows in the list table are ticked, shows the count.
+// The list table is the one whose header holds #selectAllCheckbox.
+// Opt-in: only pages whose Delete button has the <span id="selectedCount"> are changed.
+function updateBulkDelete() {
+    var button = jQuery('#multiDeactivate, #multiDelete');
+    if (!button.length || !jQuery('#selectedCount').length) {
+        return;
+    }
+    var count = jQuery('#selectAllCheckbox').closest('table').find('tbody input[type="checkbox"]:checked').length;
+    button.prop('disabled', count === 0);
+    if (count > 0) {
+        jQuery('#selectedCount').text('(' + count + ')');
+    } else {
+        jQuery('#selectedCount').text('');
+    }
+}
+
+if (window.jQuery) {
+    jQuery(function ($) {
+        $(document).on('change', 'tbody input[type="checkbox"]', updateBulkDelete);
+        $(document).on('draw.dt', updateBulkDelete);
+    });
 }
 
 // Action column permission note (actionPermissionNote() in php/requires/permissions.php).

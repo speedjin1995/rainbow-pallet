@@ -762,13 +762,6 @@
                     </div>
                 </div>
                 
-                <div class="col-lg-12">
-                    <div class="hstack gap-2 justify-content-end">
-                        <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                        <button type="button" class="btn btn-success" id="submitWeightPrint"><?=$languageArray['submit_print_code'][$language]?></button>
-                        <button type="button" class="btn btn-primary" id="submitWeight"><?=$languageArray['submit_code'][$language]?></button>
-                    </div>
-                </div><!--end col-->   
 
                 <!-- All Hidden Fields -->
                 <div class="col-xxl-4 col-lg-4 mb-3" style="display:none;">
@@ -838,22 +831,27 @@
                 <input type="hidden" id="tareWeightBy2" name="tareWeightBy2">
             </form>
         </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+            <button type="button" class="btn btn-success" id="submitWeightPrint"><?=$languageArray['submit_print_code'][$language]?></button>
+            <button type="button" class="btn btn-primary" id="submitWeight"><?=$languageArray['submit_code'][$language]?></button>
+        </div>
     </div><!-- /.modal-content -->
 </div><!-- /.modal-dialog -->
 </div><!-- /.modal -->
 
 <div class="modal fade" id="prePrintModal">
-<div class="modal-dialog modal-xl" style="max-width: 90%;">
+<div class="modal-dialog modal-lg">
     <div class="modal-content">
         <form role="form" id="prePrintForm">
-            <div class="modal-header bg-gray-dark color-palette">
-                <h4 class="modal-title"><?=$languageArray['language_code'][$language]?></h4>
+            <div class="modal-header">
+                <h5 class="modal-title"><?=$languageArray['language_code'][$language]?></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="row mb-3">
-                    <label for="prePrint" class="col-sm-4 col-form-label"><?=$languageArray['language_code'][$language]?></label>
-                    <div class="col-sm-8">
+                <div class="row gx-3 gy-2">
+                    <div class="col-md-6">
+                        <label for="prePrint" class="form-label mb-1"><?=$languageArray['language_code'][$language]?></label>
                         <div class="input-group">
                             <div class="col-12">
                                 <select class="form-select select2" id="prePrint" name="prePrint" >
@@ -865,10 +863,8 @@
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="row mb-3" id="printTemplateDisplay">
-                    <label for="printTemplate" class="col-sm-4 col-form-label"><?=$languageArray['print_template_code'][$language]?></label>
-                    <div class="col-sm-8">
+                    <div class="col-md-6" id="printTemplateDisplay">
+                        <label for="printTemplate" class="form-label mb-1"><?=$languageArray['print_template_code'][$language]?></label>
                         <div class="input-group">
                             <div class="col-12">
                                 <select class="form-select select2" id="printTemplate" name="printTemplate" >
@@ -878,14 +874,14 @@
                             </div>
                         </div>
                     </div>
-                </div>
                     
-                <input type="hidden" class="form-control" id="isEmptyContainer" name="isEmptyContainer">
-                <input type="hidden" class="form-control" id="prePrintTransactionStatus" name="prePrintTransactionStatus">
-                <input type="hidden" class="form-control" id="id" name="id">
+                    <input type="hidden" class="form-control" id="isEmptyContainer" name="isEmptyContainer">
+                    <input type="hidden" class="form-control" id="prePrintTransactionStatus" name="prePrintTransactionStatus">
+                    <input type="hidden" class="form-control" id="id" name="id">
+                </div>
             </div>
-            <div class="modal-footer justify-content-between bg-gray-dark color-palette">
-                <button type="button" class="btn btn-primary" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
                 <button type="button" class="btn btn-success" id="submitPrePrint"><?=$languageArray['submit_code'][$language]?></button>
             </div>
         </form>

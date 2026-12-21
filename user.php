@@ -82,48 +82,42 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
                                                 <div>
                                                     <h5 class="card-title mb-0 text-white"><?=$languageArray['user_records_code'][$language]?></h5>
                                                 </div>
-                                                <div class="flex-shrink-0">
-                                                    <?php if(hasModulePermission('User Management', 'User Setup', ['download_template'])): ?>
-                                                    <a href="template/User_Template.xlsx" download>
-                                                        <button type="button" id="downloadTemplate" class="btn btn-info waves-effect waves-light">
-                                                            <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                            <?=$languageArray['download_template_code'][$language]?>
+                                                <div class="flex-shrink-0 d-flex gap-2">
+                                                    <?php if(hasModulePermission('User Management', 'User Setup', ['download_template']) || hasModulePermission('User Management', 'User Setup', ['upload_excel'])): ?>
+                                                    <div class="dropdown">
+                                                        <button type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                            <i class="ri-file-excel-2-line align-middle me-1"></i> <?=$languageArray['import_code'][$language] ?? 'Import'?>
                                                         </button>
-                                                    </a>
+                                                        <ul class="dropdown-menu dropdown-menu-end">
+                                                            <?php if(hasModulePermission('User Management', 'User Setup', ['download_template'])): ?>
+                                                            <li><a id="downloadTemplate" class="dropdown-item" href="template/User_Template.xlsx" download><i class="ri-download-2-line align-middle me-2 text-muted"></i><?=$languageArray['download_template_code'][$language]?></a></li>
+                                                            <?php endif; ?>
+                                                            <?php if(hasModulePermission('User Management', 'User Setup', ['upload_excel'])): ?>
+                                                            <li><button type="button" id="uploadExcel" class="dropdown-item"><i class="ri-upload-2-line align-middle me-2 text-muted"></i><?=$languageArray['upload_excel_code'][$language]?></button></li>
+                                                            <?php endif; ?>
+                                                        </ul>
+                                                    </div>
                                                     <?php endif; ?>
-
-                                                    <?php if(hasModulePermission('User Management', 'User Setup', ['upload_excel'])): ?>
-                                                    <button type="button" id="uploadExcel" class="btn btn-success waves-effect waves-light">
-                                                        <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                        <?=$languageArray['upload_excel_code'][$language]?>
-                                                    </button>
-                                                    <?php endif; ?>
-
                                                     <?php if(hasModulePermission('User Management', 'User Setup', ['cancelled'])): ?>
-                                                    <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
-                                                        <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                        <?=$languageArray['delete_code'][$language]?>
+                                                    <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
+                                                        <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language]?> <span id="selectedCount"></span>
                                                     </button>
                                                     <?php endif; ?>
-
                                                     <?php if(hasModulePermission('User Management', 'User Setup', ['create'])): ?>
                                                     <button type="button" id="addMembers" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
-                                                        <i class="ri-add-circle-line align-middle me-1"></i>
-                                                        <?=$languageArray['add_new_code'][$language]?>
+                                                        <i class="ri-add-circle-line align-middle me-1"></i> <?=$languageArray['add_new_code'][$language]?>
                                                     </button>
                                                     <?php endif; ?>
-                                                </div> 
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="card-body">
-                                            <table id="usersTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                            <table id="usersTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                 <thead>
                                                     <tr>
                                                         <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
-                                                        <th><?=$languageArray['employee_code_code'][$language]?></th>
-                                                        <th><?=$languageArray['username_code'][$language]?></th>
                                                         <th><?=$languageArray['name_code'][$language]?></th>
-                                                        <th><?=$languageArray['email_code'][$language]?></th>
+                                                        <th><?=$languageArray['username_code'][$language]?></th>
                                                         <th><?=$languageArray['role_code'][$language]?></th>
                                                         <th><?=$languageArray['plant_name_code'][$language]?></th>
                                                         <th><?=$languageArray['company_code'][$language]?></th>
@@ -145,116 +139,77 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
     </div><!-- END layout-wrapper -->
 
     <div class="modal fade" id="addModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalScrollableTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-scrollable custom-xxl">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language]?></h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                    </button>
+                <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language]?></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                </button>
                 </div>
                 <div class="modal-body">
                     <form id="memberForm" class="needs-validation" novalidate autocomplete="off">
-                        <div class="row col-12">
-                            <div class="col-12">
-                                <div class="card bg-light">
-                                    <div class="card-body">
-                                        <div class="row">
-                                            <input type="hidden" class="form-control" id="id" name="id"> 
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                    <label for="employeeCode" class="col-sm-4 col-form-label"><?=$languageArray['employee_code_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <input type="text" class="form-control" id="employeeCode" name="employeeCode" placeholder="<?=$languageArray['employee_code_code'][$language]?>" required>
-                                                        <div class="invalid-feedback">
-                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                <label for="username" class="col-sm-4 col-form-label"><?=$languageArray['username_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <input type="text" class="form-control" id="username" name="username" placeholder="<?=$languageArray['username_code'][$language]?>" required>
-                                                        <div class="invalid-feedback">
-                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                <label for="name" class="col-sm-4 col-form-label"><?=$languageArray['name_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <input type="text" class="form-control" id="name" name="name" placeholder="<?=$languageArray['name_code'][$language]?>" required>
-                                                        <div class="invalid-feedback">
-                                                            <?=$languageArray['please_fill_in_the_field_code'][$language]?>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                <label for="useremail" class="col-sm-4 col-form-label"><?=$languageArray['email_code'][$language]?></label>
-                                                    <div class="col-sm-8">
-                                                        <input type="text" class="form-control" id="useremail" name="useremail" placeholder="<?=$languageArray['email_code'][$language]?>">
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                    <label for="roles" class="col-sm-4 col-form-label"><?=$languageArray['role_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <select id="roles" name="roles" class="select2" required>
-                                                            <option select="selected" value="">Please Select</option>
-                                                            <?php while ($role = $roles->fetch_assoc()): ?>
-                                                            <option value="<?=$role['role_code']?>"><?=$role['role_name']?></option>
-                                                            <?php endwhile; ?>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                    <label for="plantId" class="col-sm-4 col-form-label"><?=$languageArray['plant_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <select id="plantId" name="plantId[]" class="form-control select2-multiple" multiple="multiple" required>
-                                                            <?php while ($plant = $plants->fetch_assoc()): ?>
-                                                            <option value="<?=$plant['id']?>"><?=$plant['name']?></option>
-                                                            <?php endwhile; ?>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-12 mb-3">
-                                                <div class="row">
-                                                    <label for="company" class="col-sm-4 col-form-label"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
-                                                    <div class="col-sm-8">
-                                                        <select id="company" name="company[]" class="form-control select2-multiple" multiple="multiple" required>
-                                                            <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
-                                                                <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
-                                                            <?php } ?>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                        <div class="row gx-3 gy-2">
+                            <div class="col-md-6">
+                                <label for="employeeCode" class="form-label mb-1"><?=$languageArray['employee_code_code'][$language]?> <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="employeeCode" name="employeeCode" placeholder="<?=$languageArray['employee_code_code'][$language]?>" required>
+                                <div class="invalid-feedback">
+                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
                                 </div>
                             </div>
-                        </div>
-                        
-                        <div class="col-lg-12">
-                            <div class="hstack gap-2 justify-content-end">
-                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
-                                <button type="button" class="btn btn-success" id="submitMember"><?=$languageArray['submit_code'][$language]?></button>
+                            <div class="col-md-6">
+                                <label for="username" class="form-label mb-1"><?=$languageArray['username_code'][$language]?> <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="username" name="username" placeholder="<?=$languageArray['username_code'][$language]?>" required>
+                                <div class="invalid-feedback">
+                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
+                                </div>
                             </div>
-                        </div><!--end col-->                                                               
+                            <div class="col-md-6">
+                                <label for="name" class="form-label mb-1"><?=$languageArray['name_code'][$language]?> <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="name" name="name" placeholder="<?=$languageArray['name_code'][$language]?>" required>
+                                <div class="invalid-feedback">
+                                    <?=$languageArray['please_fill_in_the_field_code'][$language]?>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="useremail" class="form-label mb-1"><?=$languageArray['email_code'][$language]?></label>
+                                <input type="text" class="form-control" id="useremail" name="useremail" placeholder="<?=$languageArray['email_code'][$language]?>">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="roles" class="form-label mb-1"><?=$languageArray['role_code'][$language]?> <span class="text-danger">*</span></label>
+                                <select id="roles" name="roles" class="select2" required>
+                                    <option select="selected" value="">Please Select</option>
+                                    <?php while ($role = $roles->fetch_assoc()): ?>
+                                    <option value="<?=$role['role_code']?>"><?=$role['role_name']?></option>
+                                    <?php endwhile; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="plantId" class="form-label mb-1"><?=$languageArray['plant_code'][$language]?> <span class="text-danger">*</span></label>
+                                <select id="plantId" name="plantId[]" class="form-control select2-multiple" multiple="multiple" required>
+                                    <?php while ($plant = $plants->fetch_assoc()): ?>
+                                    <option value="<?=$plant['id']?>"><?=$plant['name']?></option>
+                                    <?php endwhile; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="company" class="form-label mb-1"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
+                                <select id="company" name="company[]" class="form-control select2-multiple" multiple="multiple" required>
+                                    <?php while($rowCompany=mysqli_fetch_assoc($companies)){ ?>
+                                        <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
+                                    <?php } ?>
+                                </select>
+                            </div>
+                        </div>
+                        <input type="hidden" class="form-control" id="id" name="id">
                     </form>
                 </div>
-            </div><!-- /.modal-content -->
-        </div><!-- /.modal-dialog -->
-    </div><!-- /.modal -->
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language]?></button>
+                    <button type="button" class="btn btn-success" id="submitMember"><?=$languageArray['submit_code'][$language]?></button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="uploadModal">
         <div class="modal-dialog modal-xl" style="max-width: 90%;">
             <div class="modal-content">
@@ -392,10 +347,18 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
                         return '<input type="checkbox" class="select-checkbox" id="checkbox_' + data + '" value="'+data+'"/>';
                     }
                 },
-                { data: 'employee_code' },
-                { data: 'username' },
-                { data: 'name' },
-                { data: 'useremail' },
+                {
+                    data: 'name',
+                    render: function (data, type, row) {
+                        return titleCell(row.name, row.employee_code);
+                    }
+                },
+                {
+                    data: 'username',
+                    render: function (data, type, row) {
+                        return stackedCell(row.username, row.useremail);
+                    }
+                },
                 { data: 'role' },
                 { 
                     data: 'plant',
@@ -417,6 +380,7 @@ if (!hasModulePermission('User Management', 'User Setup', ['view_all_companies']
                 },
                 { 
                     data: 'id',
+                    orderable: false,
                     responsivePriority: 1,
                     render: function ( data, type, row ) {
                         if (isSADMIN || (permissions['User Management'] && permissions['User Management']['User Setup'] && ['edit', 'cancelled', 'reset_password'].some(p => permissions['User Management']['User Setup'].includes(p)))) {

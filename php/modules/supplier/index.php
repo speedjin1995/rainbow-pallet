@@ -28,6 +28,12 @@ switch ($action) {
     case 'pull':
         $controller->handlePull();
         break;
+    case 'post':
+        $controller->handlePost();
+        break;
+    case 'postBulk':
+        $controller->handlePostBulk();
+        break;
     default:
         echo json_encode(['status' => 'failed', 'message' => 'Invalid action']);
 }

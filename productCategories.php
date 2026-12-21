@@ -134,108 +134,82 @@
                                         <div class="modal-dialog modal-dialog-scrollable modal-lg">
                                             <div class="modal-content">
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?? 'Add New'?></h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                                                    </button>
+                                                <h5 class="modal-title" id="exampleModalScrollableTitle"><?=$languageArray['add_new_code'][$language] ?? 'Add New'?></h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                                                </button>
                                                 </div>
                                                 <div class="modal-body">
                                                     <form role="form" id="productCategoryForm" class="needs-validation" novalidate autocomplete="off">
-                                                        <div class=" row col-12">
-                                                            <div class="col-xxl-12 col-lg-12">
-                                                                <div class="card bg-light">
-                                                                    <div class="card-body">
-                                                                        <div class="row">
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3" <?= !hasModulePermission('Master Data', 'Product Category', ['view_all_companies']) ? "style='display:none'" : '' ?>>
-                                                                                <div class="row">
-                                                                                    <label for="company" class="col-sm-4 col-form-label"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-select select2" id="company" name="company" required>
-                                                                                            <?php
-                                                                                                $companySawnTimberMap = [];
-                                                                                                while($rowCompany=mysqli_fetch_assoc($companies)){
-                                                                                                    $companySawnTimberMap[$rowCompany['id']] = $rowCompany['has_sawn_timber'] ?? 'N';
-                                                                                            ?>
-                                                                                                <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
-                                                                                            <?php } ?>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="categoryName" class="col-sm-4 col-form-label"><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <input type="text" class="form-control" id="categoryName" name="categoryName" placeholder="<?=$languageArray['category_name_code'][$language] ?? 'Category Name'?>" required>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="postToSql" class="col-sm-4 col-form-label"><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-select" id="postToSql" name="postToSql" required>
-                                                                                            <option value=""><?=$languageArray['please_select_code'][$language] ?? 'Please Select'?></option>
-                                                                                            <option value="Y"><?=$languageArray['yes_code'][$language] ?? 'Yes'?></option>
-                                                                                            <option value="N"><?=$languageArray['no_code'][$language] ?? 'No'?></option>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3">
-                                                                                <div class="row">
-                                                                                    <label for="postToSql" class="col-sm-4 col-form-label"><?=$languageArray['transaction_status_code'][$language] ?? 'Transaction Status'?> <span class="text-danger">*</span></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select id="transactionStatus" name="transactionStatus[]" class="form-select select2" multiple="multiple" required>
-                                                                                            <option value="Sales"><?=$languageArray['dispatch_code'][$language]?></option>
-                                                                                            <option value="Purchase"><?=$languageArray['receiving_code'][$language]?></option>
-                                                                                            <!-- <option value="Local"><?=$languageArray['internal_transfer_code'][$language]?></option> -->
-                                                                                            <option value="Port"><?=$languageArray['trx_to_port_code'][$language]?></option>
-                                                                                            <option value="Misc"><?=$languageArray['miscellaneous_code'][$language]?></option>
-                                                                                            <option value="Production"><?=$languageArray['production_code'][$language]?></option>
-                                                                                        </select>
-                                                                                        <div class="invalid-feedback">
-                                                                                            <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <div class="col-xxl-12 col-lg-12 mb-3" id="isSawnTimberWrapper" style="display:none">
-                                                                                <div class="row">
-                                                                                    <label for="isSawnTimber" class="col-sm-4 col-form-label"><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></label>
-                                                                                    <div class="col-sm-8">
-                                                                                        <select class="form-select" id="isSawnTimber" name="isSawnTimber">
-                                                                                            <option value="N"><?=$languageArray['no_code'][$language] ?? 'No'?></option>
-                                                                                            <option value="Y"><?=$languageArray['yes_code'][$language] ?? 'Yes'?></option>
-                                                                                        </select>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                            <input type="hidden" class="form-control" id="id" name="id">
-                                                                        </div>
-                                                                    </div>
+                                                        <div class="row gx-3 gy-2">
+                                                            <div class="col-md-6" <?= !hasModulePermission('Master Data', 'Product Category', ['view_all_companies']) ? "style='display:none'" : '' ?>
+                                                                <label for="company" class="form-label mb-1"><?=$languageArray['company_code'][$language]?> <span class="text-danger">*</span></label>
+                                                                <select class="form-select select2" id="company" name="company" required>
+                                                                    <?php
+                                                                        $companySawnTimberMap = [];
+                                                                        while($rowCompany=mysqli_fetch_assoc($companies)){
+                                                                            $companySawnTimberMap[$rowCompany['id']] = $rowCompany['has_sawn_timber'] ?? 'N';
+                                                                    ?>
+                                                                        <option value="<?=$rowCompany['id'] ?>"><?=$rowCompany['name'] ?></option>
+                                                                    <?php } ?>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="categoryName" class="form-label mb-1"><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="categoryName" name="categoryName" placeholder="<?=$languageArray['category_name_code'][$language] ?? 'Category Name'?>" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="postToSql" class="form-label mb-1"><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?> <span class="text-danger">*</span></label>
+                                                                <select class="form-select" id="postToSql" name="postToSql" required>
+                                                                    <option value=""><?=$languageArray['please_select_code'][$language] ?? 'Please Select'?></option>
+                                                                    <option value="Y"><?=$languageArray['yes_code'][$language] ?? 'Yes'?></option>
+                                                                    <option value="N"><?=$languageArray['no_code'][$language] ?? 'No'?></option>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label for="sqlStockGroup" class="form-label mb-1"><?=$languageArray['sql_stock_group_code'][$language] ?? 'SQL Stock Group'?></label>
+                                                                <input type="text" class="form-control" id="sqlStockGroup" readonly>
+                                                            </div>
+                                                            <div class="col-md-6" id="isSawnTimberWrapper" style="display:none">
+                                                                <label for="isSawnTimber" class="form-label mb-1"><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></label>
+                                                                <select class="form-select" id="isSawnTimber" name="isSawnTimber">
+                                                                    <option value="N"><?=$languageArray['no_code'][$language] ?? 'No'?></option>
+                                                                    <option value="Y"><?=$languageArray['yes_code'][$language] ?? 'Yes'?></option>
+                                                                </select>
+                                                            </div>
+                                                            <div class="col-12">
+                                                                <label for="transactionStatus" class="form-label mb-1"><?=$languageArray['transaction_status_code'][$language] ?? 'Transaction Status'?> <span class="text-danger">*</span></label>
+                                                                <select id="transactionStatus" name="transactionStatus[]" class="form-select select2" multiple="multiple" required>
+                                                                    <option value="Sales"><?=$languageArray['dispatch_code'][$language]?></option>
+                                                                    <option value="Purchase"><?=$languageArray['receiving_code'][$language]?></option>
+                                                                    <!-- <option value="Local"><?=$languageArray['internal_transfer_code'][$language]?></option> -->
+                                                                    <option value="Port"><?=$languageArray['trx_to_port_code'][$language]?></option>
+                                                                    <option value="Misc"><?=$languageArray['miscellaneous_code'][$language]?></option>
+                                                                    <option value="Production"><?=$languageArray['production_code'][$language]?></option>
+                                                                </select>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div class="col-lg-12">
-                                                            <div class="hstack gap-2 justify-content-end">
-                                                                <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language] ?? 'Close'?></button>
-                                                                <button type="button" class="btn btn-success" id="submitProductCategory"><?=$languageArray['submit_code'][$language] ?? 'Submit'?></button>
-                                                            </div>
-                                                        </div><!--end col-->                                                               
+                                                        <input type="hidden" class="form-control" id="id" name="id">
                                                     </form>
                                                 </div>
-                                            </div><!-- /.modal-content -->
-                                        </div><!-- /.modal-dialog -->
-                                    </div><!-- /.modal -->
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"><?=$languageArray['close_code'][$language] ?? 'Close'?></button>
+                                                    <button type="button" class="btn btn-success" id="submitProductCategory"><?=$languageArray['submit_code'][$language] ?? 'Submit'?></button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div class="modal fade" id="uploadModal" style="display:none">
                                         <div class="modal-dialog modal-xl" style="max-width: 90%;">
                                             <div class="modal-content">
@@ -326,47 +300,59 @@
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['previous_records_code'][$language] ?? 'Previous Records'?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
-                                                                <?php if(hasModulePermission('Master Data', 'Product Category', ['download_template'])): ?>
-                                                                <a href="template/Product_Category_Template.xlsx" download>
-                                                                    <button type="button" id="downloadTemplate" class="btn btn-info waves-effect waves-light">
-                                                                        <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                                        <?=$languageArray['download_template_code'][$language] ?? 'Download Template'?>
+                                                            <div class="flex-shrink-0 d-flex gap-2">
+                                                                <?php if(hasModulePermission('Master Data', 'Product Category', ['download_template']) || hasModulePermission('Master Data', 'Product Category', ['upload_excel'])): ?>
+                                                                <div class="dropdown">
+                                                                    <button type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-file-excel-2-line align-middle me-1"></i> <?=$languageArray['import_code'][$language] ?? 'Import'?>
                                                                     </button>
-                                                                </a>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['download_template'])): ?>
+                                                                        <li><a id="downloadTemplate" class="dropdown-item" href="template/Product_Category_Template.xlsx" download><i class="ri-download-2-line align-middle me-2 text-muted"></i><?=$languageArray['download_template_code'][$language] ?? 'Download Template'?></a></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['upload_excel'])): ?>
+                                                                        <li><button type="button" id="uploadExcel" class="dropdown-item"><i class="ri-upload-2-line align-middle me-2 text-muted"></i><?=$languageArray['upload_excel_code'][$language] ?? 'Upload Excel'?></button></li>
+                                                                        <?php endif; ?>
+                                                                    </ul>
+                                                                </div>
                                                                 <?php endif; ?>
-
-                                                                <?php if(hasModulePermission('Master Data', 'Product Category', ['upload_excel'])): ?>
-                                                                <button type="button" id="uploadExcel" class="btn btn-success waves-effect waves-light">
-                                                                    <i class="ri-file-pdf-line align-middle me-1"></i>
-                                                                    <?=$languageArray['upload_excel_code'][$language] ?? 'Upload Excel'?>
-                                                                </button>
+                                                                <?php if(hasModulePermission('Master Data', 'Product Category', ['pull_from_sql']) || hasModulePermission('Master Data', 'Product Category', ['post_to_sql'])): ?>
+                                                                <div class="dropdown">
+                                                                    <button type="button" class="btn btn-warning dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-database-2-line align-middle me-1"></i> SQL
+                                                                    </button>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['pull_from_sql'])): ?>
+                                                                        <li><button type="button" id="pullSql" class="dropdown-item"><i class="ri-download-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['pull_from_sql_code'][$language] ?? 'Pull From SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Product Category', ['post_to_sql'])): ?>
+                                                                        <li><button type="button" id="postSqlBulk" class="dropdown-item"><i class="ri-upload-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                    </ul>
+                                                                </div>
                                                                 <?php endif; ?>
-
                                                                 <?php if(hasModulePermission('Master Data', 'Product Category', ['cancelled'])): ?>
-                                                                <button type="button" id="multiDeactivate" class="btn btn-warning waves-effect waves-light">
-                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i>
-                                                                    <?=$languageArray['delete_code'][$language] ?? 'Delete'?>
+                                                                <button type="button" id="multiDeactivate" class="btn btn-danger waves-effect waves-light" disabled>
+                                                                    <i class="ri-delete-bin-fill align-middle me-1"></i> <?=$languageArray['delete_code'][$language] ?? 'Delete'?> <span id="selectedCount"></span>
                                                                 </button>
                                                                 <?php endif; ?>
-
                                                                 <?php if(hasModulePermission('Master Data', 'Product Category', ['create'])): ?>
                                                                 <button type="button" id="addProductCategory" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
-                                                                    <i class="ri-add-circle-line align-middle me-1"></i>
-                                                                    <?=$languageArray['add_new_code'][$language] ?? 'Add New'?>
+                                                                    <i class="ri-add-circle-line align-middle me-1"></i> <?=$languageArray['add_new_code'][$language] ?? 'Add New'?>
                                                                 </button>
                                                                 <?php endif; ?>
-                                                            </div> 
+                                                            </div>
                                                         </div> 
                                                     </div>
                                                     <div class="card-body">
-                                                        <table id="productCategoryTable" class="table table-bordered nowrap table-striped align-middle" style="width:100%">
+                                                        <table id="productCategoryTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                                     <th><?=$languageArray['company_code'][$language]?></th>
                                                                     <th><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?></th>
                                                                     <th><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?></th>
+                                                                    <th><?=$languageArray['sql_stock_group_code'][$language] ?? 'SQL Stock Group'?></th>
                                                                     <th><?=$languageArray['dispatch_code'][$language] ?? 'Sales'?></th>
                                                                     <th><?=$languageArray['receiving_code'][$language] ?? 'Purchase'?></th>
                                                                     <!-- <th><?=$languageArray['local_code'][$language] ?? 'Local'?></th> -->
@@ -374,7 +360,6 @@
                                                                     <th><?=$languageArray['miscellaneous_code'][$language] ?? 'Misc'?></th>
                                                                     <th><?=$languageArray['production_code'][$language] ?? 'Production'?></th>
                                                                     <th><?=$languageArray['sawn_timber_code'][$language] ?? 'Sawn Timber'?></th>
-                                                                    <th><?=$languageArray['status_code'][$language] ?? 'Status'?></th>
                                                                     <th><?=$languageArray['action_code'][$language] ?? 'Action'?><?=actionPermissionNote([hasModulePermission('Master Data', 'Product Category', ['edit']), hasModulePermission('Master Data', 'Product Category', ['cancelled'])])?></th>
                                                                 </tr>
                                                             </thead>
@@ -523,6 +508,7 @@ $(function () {
 
     $('#addProductCategory').on('click', function(){
         $('#addModal').find('#id').val("");
+        $('#addModal').find('#sqlStockGroup').val("");
         $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
         $('#addModal').find('#categoryName').val("");
         $('#addModal').find('#postToSql').val("");
@@ -642,6 +628,53 @@ $(function () {
         reader.readAsBinaryString(file);
     });
 
+    $('#pullSql').on('click', function () {
+        if (!confirm('Pull stock groups from SQL? Categories linked to the same group will be updated.')) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        $('#spinnerLoading').show();
+
+        $.post('php/modules/productCategory/index.php', {action: 'pull', company: $('#companySearch').val() || ''}, function (data) {
+            var obj = JSON.parse(data);
+
+            if (obj.status === 'success') {
+                toastr["success"](obj.message, "Success:");
+                table.ajax.reload();
+            }
+            else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function () {
+            toastr["error"]("Failed to pull from SQL", "Failed:");
+        }).always(function () {
+            button.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
+    });
+
+    $('#postSqlBulk').on('click', function () {
+        var selectedIds = [];
+
+        $("#productCategoryTable tbody input[type='checkbox']").each(function () {
+            if (this.checked) {
+                selectedIds.push($(this).val());
+            }
+        });
+
+        if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>)) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        sendPostToSql(selectedIds, function () {
+            button.prop('disabled', false);
+        });
+    });
+
     $('#multiDeactivate').on('click', function () {
         $('#spinnerLoading').show();
         var selectedIds = [];
@@ -716,6 +749,15 @@ function renderTable(){
             { data: 'company_name' },
             { data: 'category_name' },
             { data: 'post_to_sql' },
+            {
+                data: 'sql_stock_group',
+                render: function (data, type) {
+                    if (type !== 'display') {
+                        return data;
+                    }
+                    return $('<div>').text(data || '-').html();
+                }
+            },
             { data: 'is_sales' },
             { data: 'is_purchase' },
             // { data: 'is_local' },
@@ -725,19 +767,10 @@ function renderTable(){
             { data: 'is_sawn_timber' },
             {
                 data: 'id',
-                render: function ( data, type, row ) {
-                    if (row.status == '1'){
-                        return '<button title="Reactivate" type="button" id="reactivate'+data+'" onclick="reactivate('+data+')" class="btn btn-warning btn-sm">Reactivate</button>';
-                    }else{
-                        return 'Active';
-                    }
-                }
-            },
-            {
-                data: 'id',
+                orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Product Category'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && ['edit', 'cancelled', 'post_to_sql'].some(p => permissions['Master Data']['Product Category'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -750,6 +783,15 @@ function renderTable(){
                                     <li>
                                         <a class="dropdown-item edit-item-btn" id="edit${data}" onclick="edit(${data})">
                                             <i class="ri-pencil-fill align-bottom me-2 text-muted"></i> <?=$languageArray['edit_code'][$language] ?? 'Edit'?>
+                                        </a>
+                                    </li>`;
+                        }
+
+                        if (row.post_to_sql === 'Yes' && row.is_manual === 'Y' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Product Category'] && permissions['Master Data']['Product Category'].includes('post_to_sql')))) {
+                            buttons += `
+                                    <li>
+                                        <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
+                                            <i class="ri-upload-cloud-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?>
                                         </a>
                                     </li>`;
                         }
@@ -773,7 +815,13 @@ function renderTable(){
                     return '';
                 }
             }
-        ]
+        ],
+        'rowCallback': function(row, data) {
+            // Not yet in SQL (only categories that post to SQL)
+            if (data.is_manual === 'Y' && data.post_to_sql === 'Yes') {
+                $(row).css('background-color', '#ffcccc');
+            }
+        }
     });
 }
 
@@ -799,6 +847,7 @@ function edit(id){
             // Set isSawnTimber before the company change handler runs, so that handler
             // has the final say on visibility/reset if the company has no Sawn Timber tied
             $('#addModal').find('#isSawnTimber').val(obj.data.is_sawn_timber === 'Y' ? 'Y' : 'N');
+            $('#addModal').find('#sqlStockGroup').val(obj.data.sql_stock_group || '');
             $('#addModal').find('#company').val(obj.data.company).trigger('change');
 
             // Remove Validation Error Message
@@ -1024,6 +1073,36 @@ function displayPreview(data) {
 
     var previewTable = document.getElementById('previewTable');
     previewTable.innerHTML = htmlTable;
+}
+
+function postToSql(id) {
+    if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>)) {
+        return;
+    }
+
+    sendPostToSql([id], function () {});
+}
+
+function sendPostToSql(ids, done) {
+    $('#spinnerLoading').show();
+
+    $.post('php/modules/productCategory/index.php', {action: 'post', ids: ids, company: $('#companySearch').val() || ''}, function (data) {
+        var obj = JSON.parse(data);
+
+        if (obj.status === 'success') {
+            toastr["success"](obj.message, "Success:");
+        }
+        else {
+            toastr["error"](obj.message, "Failed:");
+        }
+        $('#selectAllCheckbox').prop('checked', false);
+        table.ajax.reload();
+    }).fail(function () {
+        toastr["error"]("Failed to post to SQL", "Failed:");
+    }).always(function () {
+        $('#spinnerLoading').hide();
+        done();
+    });
 }
 
 function reactivate(id) {

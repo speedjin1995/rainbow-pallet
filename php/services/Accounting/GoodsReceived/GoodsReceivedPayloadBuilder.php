@@ -3,12 +3,14 @@ require_once __DIR__ . '/../SqlPayloadBuilder.php';
 
 /**
  * Builds SQL Connector goods received: [{PO_NUMBER, items: [...]}], one entry per PO.
- * SQL Account makes a GR by converting a PO, so every weighing needs one.
+ * Posted to /goods_receive/no_po: PO_NUMBER is required but only a reference, not looked up in SQL Account.
  */
 class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
 
     /**
-     * Weighings as GRs: one item per weighing, QTY = nett weight in MT
+     * Weighings as GRs: one item per weighing, QTY = nett weight in the item's UOM
+     * Rows come from GoodsReceivedService::prepareForPost (qty_mt, sql_uom, uom_per_mt, project_code).
+     * unit_price is per MT: QTY and UNITPRICE are both converted to the item's UOM, so AMOUNT stays the same.
      */
     public function fromWeighings($rows) {
         $missingPo = [];
@@ -23,7 +25,8 @@ class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
 
         $orders = [];
         foreach ($rows as $row) {
-            $qty       = (float) $row['nett_weight1'] / 1000;
+            $qtyMt     = round((float) $row['qty_mt'], 2);
+            $uomPerMt  = $row['uom_per_mt'];
             $unitPrice = (float) ($row['unit_price'] ?? 0);
             $plantCode = $row['plant_code'];
             $poNumber  = trim($row['purchase_order']);
@@ -42,12 +45,12 @@ class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
                 'DOCREF1'      => '',
                 'DOCNOEX'      => $poNumber,
                 'REMARK1'      => $row['delivery_no'],
-                'QTY'          => round($qty, 2),
-                'UOM'          => self::UOM,
-                'PROJECT'      => $plantCode,
+                'QTY'          => round($qtyMt * $uomPerMt, 2),
+                'UOM'          => $row['sql_uom'],
+                'PROJECT'      => $row['project_code'],
                 'LOCATION'     => $plantCode,
-                'UNITPRICE'    => round($unitPrice, 2),
-                'AMOUNT'       => round($qty * $unitPrice, 2),
+                'UNITPRICE'    => round($unitPrice / $uomPerMt, 8),
+                'AMOUNT'       => round($qtyMt * $unitPrice, 2),
             ];
         }
         return array_values($orders);
