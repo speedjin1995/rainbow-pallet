@@ -345,9 +345,16 @@ class SupplierService extends BaseService {
                 $this->db->begin_transaction();
                 $counts = $this->upsertSqlSuppliers($responseData['data'], $companyId);
                 $this->db->commit();
+                $message = 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['unchanged']) . ' suppliers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['unchanged'] . ' unchanged)';
+                if ($counts['skipped'] > 0) {
+                    $message .= ', ' . $counts['skipped'] . ' skipped (local changes not posted)';
+                }
+                if ($counts['conflicts'] > 0) {
+                    $message .= ', ' . $counts['conflicts'] . ' skipped (code already used locally)';
+                }
                 $result = [
                     'status'  => 'success',
-                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['unchanged']) . ' suppliers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['unchanged'] . ' unchanged)' . ($counts['skipped'] > 0 ? ', ' . $counts['skipped'] . ' skipped (local changes not posted)' : ''),
+                    'message' => $message,
                 ];
             } catch (Exception $e) {
                 $this->db->rollback();
@@ -372,17 +379,21 @@ class SupplierService extends BaseService {
      * Add or update SQL Account suppliers in the company. SQL returns one row per branch, billing branch first - the first row per code is used.
      * Suppliers whose SQL data is the same as the local one are left alone (no update, no log row).
      * Suppliers with unposted local changes (is_manual='Y') are skipped.
-     * @return array ['added' => n, 'updated' => n, 'unchanged' => n, 'skipped' => n]
+     * SQL suppliers whose code another local supplier already uses are not added (conflicts).
+     * @return array ['added' => n, 'updated' => n, 'unchanged' => n, 'skipped' => n, 'conflicts' => n]
      */
     private function upsertSqlSuppliers($rows, $companyId) {
         $added = 0;
         $updated = 0;
         $unchanged = 0;
         $skipped = 0;
+        $conflicts = 0;
         $seen = [];
 
-        // Load the company's suppliers once instead of one query per row
+        // Load the company's suppliers once instead of one query per row.
+        // Matched by SQL code; suppliers pulled before sql_supplier_code existed fall back to supplier_code (same rule as postManyToSql)
         $existingByCode = [];
+        $localCodes = [];
         $stmt = $this->db->prepare("SELECT * FROM Supplier WHERE company=? AND status='0' ORDER BY id");
         if (!$stmt) {
             throw new Exception($this->db->error);
@@ -392,12 +403,23 @@ class SupplierService extends BaseService {
             throw new Exception($stmt->error);
         }
         $res = $stmt->get_result();
+        $unlinked = [];
         while ($row = $res->fetch_assoc()) {
+            $localCodes[$row['supplier_code']] = true;
+            $key = trim((string) $row['sql_supplier_code']);
+            if ($key === '') {
+                $unlinked[] = $row;
+            } elseif (!isset($existingByCode[$key])) {
+                $existingByCode[$key] = $row;
+            }
+        }
+        $stmt->close();
+        // A supplier linked by SQL code wins over one that only has the same supplier_code
+        foreach ($unlinked as $row) {
             if (!isset($existingByCode[$row['supplier_code']])) {
                 $existingByCode[$row['supplier_code']] = $row;
             }
         }
-        $stmt->close();
 
         $stmtSqlCode = $this->db->prepare("UPDATE Supplier SET sql_supplier_code=? WHERE id=?");
         $stmtUpdate = $this->db->prepare("UPDATE Supplier SET name=?, company_reg_no=?, new_reg_no=?, address_line_1=?, address_line_2=?, address_line_3=?, address_line_4=?, postcode=?, city=?, state=?, country=?, phone_no=?, fax_no=?, mobile_no=?, phone_no_2=?, fax_no_2=?, contact_name=?, ic_no=?, tin_no=?, email=?, sql_supplier_code=?, payment_term=COALESCE(?, payment_term), payment_term_period=COALESCE(?, payment_term_period), is_manual='N', modified_by=? WHERE id=?");
@@ -483,6 +505,9 @@ class SupplierService extends BaseService {
                     $this->updateMasterDataNameValue($existing['name'], $name, 'Supplier', $companyId);
                 }
                 $updated++;
+            } elseif (isset($localCodes[$code])) {
+                // Another local supplier already uses this code - do not add a second supplier with the same code
+                $conflicts++;
             } else {
                 $stmtInsert->bind_param('issssssssssssssssssssssssss', $companyId, $code, $name, $regNo, $newRegNo, $addr1, $addr2, $addr3, $addr4, $postcode, $city, $state, $country, $phone, $fax, $mobile, $phone2, $fax2, $contact, $icNo, $tinNo, $email, $payTerm, $payPeriod, $code, $this->username, $this->username);
                 if (!$stmtInsert->execute()) {
@@ -496,7 +521,7 @@ class SupplierService extends BaseService {
         $stmtUpdate->close();
         $stmtInsert->close();
 
-        return ['added' => $added, 'updated' => $updated, 'unchanged' => $unchanged, 'skipped' => $skipped];
+        return ['added' => $added, 'updated' => $updated, 'unchanged' => $unchanged, 'skipped' => $skipped, 'conflicts' => $conflicts];
     }
 
     /**
@@ -709,10 +734,14 @@ class SupplierService extends BaseService {
         $oldCode = $supplier['supplier_code'];
 
         try {
-            $this->db->begin_transaction();
-            if ($newCode !== $oldCode && $this->isDuplicateCode($newCode, $companyId, $supplier['id'])) {
-                throw new Exception('Supplier code ' . $newCode . ' already exists in this company');
+            $clashName = $this->findSqlCodeClash($newCode, $oldCode, $companyId, $supplier['id']);
+            if ($clashName !== null) {
+                // SQL already holds the supplier under $newCode - keep that link so the next post updates it instead of creating another
+                $this->rememberSqlCode($supplier['id'], $newCode, $companyId);
+                return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $newCode . ', but code ' . $newCode . ' is already used by local supplier ' . $clashName . '. Please fix that supplier, then post again.'];
             }
+
+            $this->db->begin_transaction();
 
             $stmt = $this->db->prepare("UPDATE Supplier SET supplier_code=?, sql_supplier_code=?, is_manual='N', modified_by=? WHERE id=? AND company=?");
             if (!$stmt) throw new Exception($this->db->error);
@@ -734,16 +763,49 @@ class SupplierService extends BaseService {
         } catch (Exception $e) {
             $this->db->rollback();
             // Remember the SQL code at least, so the next post updates that SQL supplier instead of creating another one
-            $stmt = $this->db->prepare("UPDATE Supplier SET sql_supplier_code=? WHERE id=? AND company=?");
-            if ($stmt) {
-                $stmt->bind_param('sii', $newCode, $supplier['id'], $companyId);
-                $stmt->execute();
-                $stmt->close();
-            }
+            $this->rememberSqlCode($supplier['id'], $newCode, $companyId);
             // The supplier is already in SQL under $newCode - keep that in the server log so it can be fixed by hand
             error_log('Supplier ' . $oldCode . ' posted to SQL as ' . $newCode . ' but local update failed: ' . $e->getMessage());
             return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $newCode . ' but the local supplier could not be updated. Please contact support.'];
         }
+    }
+
+    /**
+     * Save only the SQL code of a supplier (best effort, no exception) so the next post updates that SQL supplier
+     */
+    private function rememberSqlCode($id, $sqlCode, $companyId) {
+        $stmt = $this->db->prepare("UPDATE Supplier SET sql_supplier_code=? WHERE id=? AND company=?");
+        if ($stmt) {
+            $stmt->bind_param('sii', $sqlCode, $id, $companyId);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
+
+    /**
+     * Another active supplier of the company that already holds the SQL code: linked to that SQL supplier (sql_supplier_code),
+     * or, when the post would change the code, already using it locally (supplier_code).
+     * @return string|null the clashing supplier's name
+     */
+    private function findSqlCodeClash($newCode, $oldCode, $companyId, $excludeId) {
+        $checkLocalCode = 'N';
+        if ($newCode !== $oldCode) {
+            $checkLocalCode = 'Y';
+        }
+        $stmt = $this->db->prepare("SELECT name FROM Supplier WHERE company=? AND status='0' AND id != ? AND (sql_supplier_code=? OR (?='Y' AND supplier_code=?)) ORDER BY id LIMIT 1");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('iisss', $companyId, $excludeId, $newCode, $checkLocalCode, $newCode);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($row) {
+            return $row['name'];
+        }
+        return null;
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {
