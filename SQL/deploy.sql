@@ -4568,14 +4568,6 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELE
 -- 19/12/2026 --
 ALTER TABLE `Customer` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `sql_customer_code` VARCHAR(50) NULL AFTER `customer_code`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
 ALTER TABLE `Customer_Log` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `sql_customer_code` VARCHAR(50) NULL AFTER `customer_code`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
-ALTER TABLE `Supplier` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
-ALTER TABLE `Supplier_Log` ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
-
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_customer_code_code', 'SQL Customer Code', 'SQL客户编号', 'Kod Pelanggan SQL', 'SQL ग्राहक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_customer_code_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'postcode_code', 'Postcode', '邮政编码', 'Poskod', 'हुलाक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'postcode_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'city_code', 'City', '城市', 'Bandar', 'शहर' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'city_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'state_code', 'State', '州属', 'Negeri', 'राज्य' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'state_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'country_code', 'Country', '国家', 'Negara', 'देश' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'country_code');
 
 DELIMITER $$
 CREATE OR REPLACE TRIGGER `TRG_INS_CUSTOMER` AFTER INSERT ON `Customer` FOR EACH ROW 
@@ -4609,13 +4601,16 @@ END
 $$
 DELIMITER ;
 
+ALTER TABLE `Supplier` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`, ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`, ADD INDEX IF NOT EXISTS `idx_supplier_company_code` (`company`, `supplier_code`);
+ALTER TABLE `Supplier_Log` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`, ADD COLUMN IF NOT EXISTS `mobile_no` VARCHAR(100) NULL AFTER `fax_no`, ADD COLUMN IF NOT EXISTS `phone_no_2` VARCHAR(100) NULL AFTER `mobile_no`, ADD COLUMN IF NOT EXISTS `fax_no_2` VARCHAR(100) NULL AFTER `phone_no_2`, ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) NULL AFTER `tin_no`, ADD COLUMN IF NOT EXISTS `postcode` VARCHAR(20) NULL AFTER `address_line_4`, ADD COLUMN IF NOT EXISTS `city` VARCHAR(100) NULL AFTER `postcode`, ADD COLUMN IF NOT EXISTS `state` VARCHAR(100) NULL AFTER `city`, ADD COLUMN IF NOT EXISTS `country` VARCHAR(100) NULL AFTER `state`;
+
 DELIMITER $$
 CREATE OR REPLACE TRIGGER `TRG_INS_SUPPLIER` AFTER INSERT ON `Supplier` FOR EACH ROW 
 INSERT INTO Supplier_Log (
-    supplier_id, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+    supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
 ) 
 VALUES (
-    NEW.id, NEW.supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
+    NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
 )
 $$
 DELIMITER ;
@@ -4632,10 +4627,10 @@ CREATE OR REPLACE TRIGGER `TRG_UPD_SUPPLIER` BEFORE UPDATE ON `Supplier` FOR EAC
 
     -- Insert into Supplier_Log table
     INSERT INTO Supplier_Log (
-        supplier_id, supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
+        supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
     ) 
     VALUES (
-        NEW.id, NEW.supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
+        NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
     );
 END
 $$
@@ -4922,60 +4917,9 @@ ALTER TABLE `Customer` ADD INDEX IF NOT EXISTS `idx_customer_company_code` (`com
 ALTER TABLE `Weight` ADD INDEX IF NOT EXISTS `idx_weight_company_customer_code` (`company_id`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_weight_company_customer_name` (`company_id`, `customer_name`);
 ALTER TABLE `Weight_Container` ADD INDEX IF NOT EXISTS `idx_wc_company_customer_code` (`company_id`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_wc_company_customer_name` (`company_id`, `customer_name`);
 ALTER TABLE `Vehicle` ADD INDEX IF NOT EXISTS `idx_vehicle_company_customer_code` (`company`, `customer_code`), ADD INDEX IF NOT EXISTS `idx_vehicle_company_customer_name` (`company`, `customer_name`);
-
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_queued_code', 'Queued', '排队中', 'Dalam Baris', 'लाइनमा' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_queued_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_post_failed_code', 'Post failed', '过账失败', 'Pos gagal', 'पोस्ट असफल' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_post_failed_code');
-
-ALTER TABLE `Supplier` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`;
-ALTER TABLE `Supplier_Log` ADD COLUMN IF NOT EXISTS `sql_supplier_code` VARCHAR(50) NULL AFTER `supplier_code`;
-
-DELIMITER $$
-CREATE OR REPLACE TRIGGER `TRG_INS_SUPPLIER` AFTER INSERT ON `Supplier` FOR EACH ROW 
-INSERT INTO Supplier_Log (
-    supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
-) 
-VALUES (
-    NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, 1, NEW.created_by, NEW.created_date
-)
-$$
-DELIMITER ;
-DELIMITER $$
-CREATE OR REPLACE TRIGGER `TRG_UPD_SUPPLIER` BEFORE UPDATE ON `Supplier` FOR EACH ROW BEGIN
-    DECLARE action_value INT;
-
-    -- Check if status = 1, set action_id to 3, otherwise set to 2
-    IF NEW.status = 1 THEN
-        SET action_value = 3;
-    ELSE
-        SET action_value = 2;
-    END IF;
-
-    -- Insert into Supplier_Log table
-    INSERT INTO Supplier_Log (
-        supplier_id, supplier_code, sql_supplier_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, payment_term, payment_term_period, account_no, is_manual, company, action_id, action_by, event_date
-    ) 
-    VALUES (
-        NEW.id, NEW.supplier_code, NEW.sql_supplier_code, NEW.company_reg_no, NEW.new_reg_no, NEW.name, NEW.address_line_1, NEW.address_line_2, NEW.address_line_3, NEW.address_line_4, NEW.postcode, NEW.city, NEW.state, NEW.country, NEW.phone_no, NEW.fax_no, NEW.mobile_no, NEW.phone_no_2, NEW.fax_no_2, NEW.contact_name, NEW.ic_no, NEW.tin_no, NEW.email, NEW.payment_term, NEW.payment_term_period, NEW.account_no, NEW.is_manual, NEW.company, action_value, NEW.modified_by, NEW.modified_date
-    );
-END
-$$
-DELIMITER ;
-
-ALTER TABLE `Supplier` ADD INDEX IF NOT EXISTS `idx_supplier_company_code` (`company`, `supplier_code`);
 ALTER TABLE `Weight` ADD INDEX IF NOT EXISTS `idx_weight_company_supplier_code` (`company_id`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_weight_company_supplier_name` (`company_id`, `supplier_name`);
 ALTER TABLE `Weight_Container` ADD INDEX IF NOT EXISTS `idx_wc_company_supplier_code` (`company_id`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_wc_company_supplier_name` (`company_id`, `supplier_name`);
 ALTER TABLE `Vehicle` ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_code` (`company`, `supplier_code`), ADD INDEX IF NOT EXISTS `idx_vehicle_company_supplier_name` (`company`, `supplier_name`);
-
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_supplier_code_code', 'SQL Supplier Code', 'SQL供应商编号', 'Kod Pembekal SQL', 'SQL आपूर्तिकर्ता कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_supplier_code_code');
-
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'general_info_code', 'General Info', '基本信息', 'Maklumat Am', 'सामान्य जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'general_info_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'contact_info_code', 'Contact Info', '联系信息', 'Maklumat Hubungan', 'सम्पर्क जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'contact_info_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'tax_id_code', 'Tax / ID', '税务 / 证件', 'Cukai / ID', 'कर / परिचय' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'tax_id_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'payment_info_code', 'Payment Info', '付款信息', 'Maklumat Pembayaran', 'भुक्तानी जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'payment_info_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'import_code', 'Import', '导入', 'Import', 'आयात' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'import_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'export_code', 'Export', '导出', 'Eksport', 'निर्यात' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'export_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'reactivate_code', 'Reactivate', '重新启用', 'Aktifkan Semula', 'पुनः सक्रिय गर्नुहोस्' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'reactivate_code');
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'audit_log_search_hint_code', 'Choose the filters above and click Search to view records', '请选择上方筛选条件，然后点击搜索查看记录', 'Pilih penapis di atas dan klik Cari untuk melihat rekod', 'माथिका फिल्टरहरू छान्नुहोस् र रेकर्ड हेर्न खोज्नुहोस् थिच्नुहोस्' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'audit_log_search_hint_code');
 
 -- 20/12/2026 --
 ALTER TABLE `Product_Categories` ADD COLUMN IF NOT EXISTS `sql_stock_group` VARCHAR(50) NULL AFTER `category_name`;
@@ -5011,8 +4955,6 @@ CREATE OR REPLACE TRIGGER `TRG_UPD_PROD_CAT` BEFORE UPDATE ON `Product_Categorie
 END
 $$
 DELIMITER ;
-
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_stock_group_code', 'SQL Stock Group', 'SQL库存组别', 'Kumpulan Stok SQL', 'SQL स्टक समूह' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_stock_group_code');
 
 ALTER TABLE `Product_Categories` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `sql_stock_group`;
 ALTER TABLE `Product_Categories_Log` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `sql_stock_group`;
@@ -5092,10 +5034,27 @@ END
 $$
 DELIMITER ;
 
-INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_product_code_code', 'SQL Item Code', 'SQL物料编号', 'Kod Item SQL', 'SQL वस्तु कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_product_code_code');
 
 ALTER TABLE `Product_Log` CHANGE `action_by` `action_by` VARCHAR(50) NULL;
 
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_customer_code_code', 'SQL Customer Code', 'SQL客户编号', 'Kod Pelanggan SQL', 'SQL ग्राहक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_customer_code_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'postcode_code', 'Postcode', '邮政编码', 'Poskod', 'हुलाक कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'postcode_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'city_code', 'City', '城市', 'Bandar', 'शहर' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'city_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'state_code', 'State', '州属', 'Negeri', 'राज्य' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'state_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'country_code', 'Country', '国家', 'Negara', 'देश' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'country_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_queued_code', 'Queued', '排队中', 'Dalam Baris', 'लाइनमा' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_queued_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_post_failed_code', 'Post failed', '过账失败', 'Pos gagal', 'पोस्ट असफल' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_post_failed_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_supplier_code_code', 'SQL Supplier Code', 'SQL供应商编号', 'Kod Pembekal SQL', 'SQL आपूर्तिकर्ता कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_supplier_code_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'general_info_code', 'General Info', '基本信息', 'Maklumat Am', 'सामान्य जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'general_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'contact_info_code', 'Contact Info', '联系信息', 'Maklumat Hubungan', 'सम्पर्क जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'contact_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'tax_id_code', 'Tax / ID', '税务 / 证件', 'Cukai / ID', 'कर / परिचय' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'tax_id_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'payment_info_code', 'Payment Info', '付款信息', 'Maklumat Pembayaran', 'भुक्तानी जानकारी' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'payment_info_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'import_code', 'Import', '导入', 'Import', 'आयात' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'import_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'export_code', 'Export', '导出', 'Eksport', 'निर्यात' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'export_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'reactivate_code', 'Reactivate', '重新启用', 'Aktifkan Semula', 'पुनः सक्रिय गर्नुहोस्' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'reactivate_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'audit_log_search_hint_code', 'Choose the filters above and click Search to view records', '请选择上方筛选条件，然后点击搜索查看记录', 'Pilih penapis di atas dan klik Cari untuk melihat rekod', 'माथिका फिल्टरहरू छान्नुहोस् र रेकर्ड हेर्न खोज्नुहोस् थिच्नुहोस्' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'audit_log_search_hint_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_stock_group_code', 'SQL Stock Group', 'SQL库存组别', 'Kumpulan Stok SQL', 'SQL स्टक समूह' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_stock_group_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'sql_product_code_code', 'SQL Item Code', 'SQL物料编号', 'Kod Item SQL', 'SQL वस्तु कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'sql_product_code_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'item_no_category_code', 'Item has no category', '物品没有类别', 'Item tiada kategori', 'वस्तुको कुनै वर्ग छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'item_no_category_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'category_post_to_sql_off_code', 'Post to SQL is off for category', '该类别未开启过账到SQL', 'Hantar ke SQL dimatikan untuk kategori', 'वर्गको लागि SQL मा पोस्ट बन्द छ' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'category_post_to_sql_off_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'quantity_zero_code', 'Quantity is 0', '数量为0', 'Kuantiti adalah 0', 'परिमाण ० छ' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'quantity_zero_code');
