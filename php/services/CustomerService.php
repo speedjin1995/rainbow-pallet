@@ -340,9 +340,16 @@ class CustomerService extends BaseService {
                 $this->db->begin_transaction();
                 $counts = $this->upsertSqlCustomers($responseData['data'], $companyId);
                 $this->db->commit();
+                $message = 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['unchanged']) . ' customers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['unchanged'] . ' unchanged)';
+                if ($counts['skipped'] > 0) {
+                    $message .= ', ' . $counts['skipped'] . ' skipped (local changes not posted)';
+                }
+                if ($counts['conflicts'] > 0) {
+                    $message .= ', ' . $counts['conflicts'] . ' skipped (code already used locally)';
+                }
                 $result = [
                     'status'  => 'success',
-                    'message' => 'Pulled ' . ($counts['added'] + $counts['updated'] + $counts['unchanged']) . ' customers (' . $counts['added'] . ' added, ' . $counts['updated'] . ' updated, ' . $counts['unchanged'] . ' unchanged)' . ($counts['skipped'] > 0 ? ', ' . $counts['skipped'] . ' skipped (local changes not posted)' : ''),
+                    'message' => $message,
                 ];
             } catch (Exception $e) {
                 $this->db->rollback();
@@ -367,28 +374,43 @@ class CustomerService extends BaseService {
      * Add or update SQL Account customers in the company. SQL returns one row per branch, billing branch first - the first row per code is used.
      * Customers with unposted local changes (is_manual='Y') are skipped.
      * Customers whose SQL data is the same as the local one are left alone (no update, no Customer_Log row).
-     * @return array ['added' => n, 'updated' => n, 'unchanged' => n, 'skipped' => n]
+     * SQL customers whose code another local customer already uses are not added (conflicts).
+     * @return array ['added' => n, 'updated' => n, 'unchanged' => n, 'skipped' => n, 'conflicts' => n]
      */
     private function upsertSqlCustomers($rows, $companyId) {
         $added = 0;
         $updated = 0;
         $unchanged = 0;
         $skipped = 0;
+        $conflicts = 0;
         $seen = [];
 
-        // Load the company's customers once instead of one query per row
+        // Load the company's customers once instead of one query per row.
+        // Matched by SQL code; customers pulled before sql_customer_code existed fall back to customer_code (same rule as postManyToSql)
         $existingByCode = [];
+        $localCodes = [];
         $stmt = $this->db->prepare("SELECT * FROM Customer WHERE company=? AND status='0' ORDER BY id");
         if (!$stmt) throw new Exception($this->db->error);
         $stmt->bind_param('i', $companyId);
         if (!$stmt->execute()) throw new Exception($stmt->error);
         $res = $stmt->get_result();
+        $unlinked = [];
         while ($row = $res->fetch_assoc()) {
+            $localCodes[$row['customer_code']] = true;
+            $key = trim((string) $row['sql_customer_code']);
+            if ($key === '') {
+                $unlinked[] = $row;
+            } elseif (!isset($existingByCode[$key])) {
+                $existingByCode[$key] = $row;
+            }
+        }
+        $stmt->close();
+        // A customer linked by SQL code wins over one that only has the same customer_code
+        foreach ($unlinked as $row) {
             if (!isset($existingByCode[$row['customer_code']])) {
                 $existingByCode[$row['customer_code']] = $row;
             }
         }
-        $stmt->close();
 
         $stmtSqlCode = $this->db->prepare("UPDATE Customer SET sql_customer_code=? WHERE id=?");
         $stmtUpdate  = $this->db->prepare("UPDATE Customer SET name=?, company_reg_no=?, new_reg_no=?, address_line_1=?, address_line_2=?, address_line_3=?, address_line_4=?, postcode=?, city=?, state=?, country=?, phone_no=?, fax_no=?, mobile_no=?, phone_no_2=?, fax_no_2=?, contact_name=?, ic_no=?, tin_no=?, email=?, sql_customer_code=?, is_manual='N', modified_by=? WHERE id=?");
@@ -460,6 +482,9 @@ class CustomerService extends BaseService {
                     $this->updateMasterDataNameValue($existing['name'], $name, 'Customer', $companyId);
                 }
                 $updated++;
+            } elseif (isset($localCodes[$code])) {
+                // Another local customer already uses this code - do not add a second customer with the same code
+                $conflicts++;
             } else {
                 $stmtInsert->bind_param('issssssssssssssssssssssss', $companyId, $code, $name, $regNo, $newRegNo, $addr1, $addr2, $addr3, $addr4, $postcode, $city, $state, $country, $phone, $fax, $mobile, $phone2, $fax2, $contact, $icNo, $tinNo, $email, $code, $this->username, $this->username);
                 if (!$stmtInsert->execute()) throw new Exception($stmtInsert->error);
@@ -471,7 +496,7 @@ class CustomerService extends BaseService {
         $stmtUpdate->close();
         $stmtInsert->close();
 
-        return ['added' => $added, 'updated' => $updated, 'unchanged' => $unchanged, 'skipped' => $skipped];
+        return ['added' => $added, 'updated' => $updated, 'unchanged' => $unchanged, 'skipped' => $skipped, 'conflicts' => $conflicts];
     }
 
     /**
@@ -665,10 +690,14 @@ class CustomerService extends BaseService {
         $oldCode = $customer['customer_code'];
 
         try {
-            $this->db->begin_transaction();
-            if ($newCode !== $oldCode && $this->isDuplicateCode($newCode, $companyId, $customer['id'])) {
-                throw new Exception('Customer code ' . $newCode . ' already exists in this company');
+            $clashName = $this->findSqlCodeClash($newCode, $oldCode, $companyId, $customer['id']);
+            if ($clashName !== null) {
+                // SQL already holds the customer under $newCode - keep that link so the next post updates it instead of creating another
+                $this->rememberSqlCode($customer['id'], $newCode, $companyId);
+                return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $newCode . ', but code ' . $newCode . ' is already used by local customer ' . $clashName . '. Please fix that customer, then post again.'];
             }
+
+            $this->db->begin_transaction();
 
             $stmt = $this->db->prepare("UPDATE Customer SET customer_code=?, sql_customer_code=?, is_manual='N', modified_by=? WHERE id=? AND company=?");
             if (!$stmt) throw new Exception($this->db->error);
@@ -690,16 +719,49 @@ class CustomerService extends BaseService {
         } catch (Exception $e) {
             $this->db->rollback();
             // Remember the SQL code at least, so the next post updates that SQL customer instead of creating another one
-            $stmt = $this->db->prepare("UPDATE Customer SET sql_customer_code=? WHERE id=? AND company=?");
-            if ($stmt) {
-                $stmt->bind_param('sii', $newCode, $customer['id'], $companyId);
-                $stmt->execute();
-                $stmt->close();
-            }
+            $this->rememberSqlCode($customer['id'], $newCode, $companyId);
             // The customer is already in SQL under $newCode - keep that in the server log so it can be fixed by hand
             error_log('Customer ' . $oldCode . ' posted to SQL as ' . $newCode . ' but local update failed: ' . $e->getMessage());
             return ['status' => 'failed', 'message' => 'Posted to SQL as ' . $newCode . ' but the local customer could not be updated. Please contact support.'];
         }
+    }
+
+    /**
+     * Save only the SQL code of a customer (best effort, no exception) so the next post updates that SQL customer
+     */
+    private function rememberSqlCode($id, $sqlCode, $companyId) {
+        $stmt = $this->db->prepare("UPDATE Customer SET sql_customer_code=? WHERE id=? AND company=?");
+        if ($stmt) {
+            $stmt->bind_param('sii', $sqlCode, $id, $companyId);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
+
+    /**
+     * Another active customer of the company that already holds the SQL code: linked to that SQL customer (sql_customer_code),
+     * or, when the post would change the code, already using it locally (customer_code).
+     * @return string|null the clashing customer's name
+     */
+    private function findSqlCodeClash($newCode, $oldCode, $companyId, $excludeId) {
+        $checkLocalCode = 'N';
+        if ($newCode !== $oldCode) {
+            $checkLocalCode = 'Y';
+        }
+        $stmt = $this->db->prepare("SELECT name FROM Customer WHERE company=? AND status='0' AND id != ? AND (sql_customer_code=? OR (?='Y' AND customer_code=?)) ORDER BY id LIMIT 1");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('iisss', $companyId, $excludeId, $newCode, $checkLocalCode, $newCode);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($row) {
+            return $row['name'];
+        }
+        return null;
     }
 
     private function isDuplicateCode($code, $company, $excludeId = null) {
