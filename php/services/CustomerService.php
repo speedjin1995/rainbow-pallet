@@ -194,7 +194,7 @@ class CustomerService extends BaseService {
                 $this->updateMasterDataNameValue($old['name'], $f['companyName'], 'Customer', $old['company']);
             }
         } else {
-            $stmt = $this->db->prepare("INSERT INTO Customer (company, customer_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?, ?, ?)");
+            $stmt = $this->db->prepare("INSERT INTO Customer (company, customer_code, company_reg_no, new_reg_no, name, address_line_1, address_line_2, address_line_3, address_line_4, postcode, city, state, country, phone_no, fax_no, mobile_no, phone_no_2, fax_no_2, contact_name, ic_no, tin_no, email, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Y', ?, ?)");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param('ssssssssssssssssssssssss', $f['company'], $f['customerCode'], $f['companyRegNo'], $f['newRegNo'], $f['companyName'], $f['addressLine1'], $f['addressLine2'], $f['addressLine3'], $f['addressLine4'], $f['postcode'], $f['city'], $f['state'], $f['country'], $f['phoneNo'], $f['faxNo'], $f['mobileNo'], $f['phoneNo2'], $f['faxNo2'], $f['contactName'], $f['icNo'], $f['tinNo'], $f['email'], $this->username, $this->username);
             if (!$stmt->execute()) throw new Exception($stmt->error);
