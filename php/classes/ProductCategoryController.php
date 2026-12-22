@@ -136,6 +136,7 @@ class ProductCategoryController extends BaseController {
         $f = [
             'id'                => $this->getPost('id'),
             'company'           => $this->getPost('company'),
+            'categoryCode'      => $this->getPost('categoryCode'),
             'categoryName'      => $this->getPost('categoryName'),
             'postToSql'         => $this->getPost('postToSql'),
             'transactionStatus' => isset($_POST['transactionStatus']) ? $_POST['transactionStatus'] : [],
