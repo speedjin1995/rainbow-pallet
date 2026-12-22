@@ -5062,9 +5062,8 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELE
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'posted_to_sql_code', 'Posted to SQL', '已过账到SQL', 'Telah dihantar ke SQL', 'SQL मा पोस्ट गरिएको' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'posted_to_sql_code');
 
 -- Category Code: entered by the user, sent to SQL as the stock group code (SQL keeps 20 characters)
-ALTER TABLE `Product_Categories` ADD COLUMN IF NOT EXISTS `category_code` VARCHAR(20) NULL AFTER `company`;
-ALTER TABLE `Product_Categories_Log` ADD COLUMN IF NOT EXISTS `category_code` VARCHAR(20) NULL AFTER `company`;
-UPDATE `Product_Categories` SET `category_code` = LEFT(`sql_stock_group`, 20) WHERE (`category_code` IS NULL OR `category_code` = '') AND `sql_stock_group` <> '';
+ALTER TABLE `Product_Categories` ADD COLUMN IF NOT EXISTS `category_code` VARCHAR(20) NULL AFTER `id`;
+ALTER TABLE `Product_Categories_Log` ADD COLUMN IF NOT EXISTS `category_code` VARCHAR(20) NULL AFTER `category_id`;
 
 DELIMITER $$
 CREATE OR REPLACE TRIGGER `TRG_INS_PROD_CAT` AFTER INSERT ON `Product_Categories` FOR EACH ROW INSERT INTO Product_Categories_Log (
