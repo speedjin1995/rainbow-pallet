@@ -157,6 +157,13 @@
                                                                 </div>
                                                             </div>
                                                             <div class="col-md-6">
+                                                                <label for="categoryCode" class="form-label mb-1"><?=$languageArray['category_code_code'][$language] ?? 'Category Code'?> <span class="text-danger">*</span></label>
+                                                                <input type="text" class="form-control" id="categoryCode" name="categoryCode" placeholder="<?=$languageArray['category_code_code'][$language] ?? 'Category Code'?>" maxlength="20" required>
+                                                                <div class="invalid-feedback">
+                                                                    <?=$languageArray['please_fill_in_the_field_code'][$language] ?? 'Please fill in the field'?>
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
                                                                 <label for="categoryName" class="form-label mb-1"><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?> <span class="text-danger">*</span></label>
                                                                 <input type="text" class="form-control" id="categoryName" name="categoryName" placeholder="<?=$languageArray['category_name_code'][$language] ?? 'Category Name'?>" required>
                                                                 <div class="invalid-feedback">
@@ -350,6 +357,7 @@
                                                                 <tr>
                                                                     <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                                     <th><?=$languageArray['company_code'][$language]?></th>
+                                                                    <th><?=$languageArray['category_code_code'][$language] ?? 'Category Code'?></th>
                                                                     <th><?=$languageArray['category_name_code'][$language] ?? 'Category Name'?></th>
                                                                     <th><?=$languageArray['post_to_sql_code'][$language] ?? 'Post to SQL'?></th>
                                                                     <th><?=$languageArray['sql_stock_group_code'][$language] ?? 'SQL Stock Group'?></th>
@@ -510,6 +518,7 @@ $(function () {
         $('#addModal').find('#id').val("");
         $('#addModal').find('#sqlStockGroup').val("");
         $('#addModal').find('#company').val($('#companySearch').val() || sessionCompanyId).trigger('change');
+        $('#addModal').find('#categoryCode').val("").prop('readonly', false);
         $('#addModal').find('#categoryName').val("");
         $('#addModal').find('#postToSql').val("");
         $('#addModal').find('#transactionStatus').val(null).trigger('change');
@@ -747,6 +756,15 @@ function renderTable(){
                 }
             },
             { data: 'company_name' },
+            {
+                data: 'category_code',
+                render: function (data, type) {
+                    if (type !== 'display') {
+                        return data;
+                    }
+                    return $('<div>').text(data || '-').html();
+                }
+            },
             { data: 'category_name' },
             { data: 'post_to_sql' },
             {
@@ -848,6 +866,8 @@ function edit(id){
             // has the final say on visibility/reset if the company has no Sawn Timber tied
             $('#addModal').find('#isSawnTimber').val(obj.data.is_sawn_timber === 'Y' ? 'Y' : 'N');
             $('#addModal').find('#sqlStockGroup').val(obj.data.sql_stock_group || '');
+            // SQL cannot rename a stock group code, so the code is locked once linked
+            $('#addModal').find('#categoryCode').val(obj.data.category_code || '').prop('readonly', !!obj.data.sql_stock_group);
             $('#addModal').find('#company').val(obj.data.company).trigger('change');
 
             // Remove Validation Error Message
@@ -1038,8 +1058,8 @@ function displayPreview(data) {
     // Get the headers
     var headers = jsonData[0];
 
-    // Ensure we handle cases where there may be less than 2 column
-    while (headers.length < 2) {
+    // Ensure we handle cases where there may be less than 3 column
+    while (headers.length < 3) {
         headers.push('');
     }
 
@@ -1055,12 +1075,12 @@ function displayPreview(data) {
         htmlTable += '<tr>';
         var rowData = jsonData[i];
 
-        // Ensure we handle cases where there may be less than 2 cell in a row
-        while (rowData.length < 2) {
+        // Ensure we handle cases where there may be less than 3 cell in a row
+        while (rowData.length < 3) {
             rowData.push('');
         }
 
-        for (var j = 0; j < 2; j++) {
+        for (var j = 0; j < 3; j++) {
             var cellData = rowData[j];
             var formattedData = cellData;
 

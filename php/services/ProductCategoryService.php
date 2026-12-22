@@ -30,7 +30,7 @@ class ProductCategoryService extends BaseService {
         // Search filter
         $searchQuery = "";
         if ($searchValue != '') {
-            $searchQuery = " AND (category_name LIKE '%{$searchValue}%' OR post_to_sql LIKE '%{$searchValue}%')";
+            $searchQuery = " AND (category_code LIKE '%{$searchValue}%' OR category_name LIKE '%{$searchValue}%' OR post_to_sql LIKE '%{$searchValue}%')";
         }
         if ($companyId > 0) {
             $searchQuery .= " AND company={$companyId}";
@@ -45,7 +45,7 @@ class ProductCategoryService extends BaseService {
         $totalFiltered = $filteredResult->fetch_assoc()['total'];
         
         // Data
-        $dataQuery = "SELECT id, company, category_name, sql_stock_group, is_manual,
+        $dataQuery = "SELECT id, company, category_code, category_name, sql_stock_group, is_manual,
             CASE WHEN post_to_sql = 'Y' THEN 'Yes' ELSE 'No' END AS post_to_sql,
             is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, status
             FROM {$this->table} WHERE status = 0 {$searchQuery} ORDER BY is_manual DESC, {$columnName} {$columnSortOrder} LIMIT {$start}, {$length}";
@@ -187,14 +187,15 @@ class ProductCategoryService extends BaseService {
                     $counts['skipped']++;
                     continue;
                 }
+                // Categories linked before category_code existed take the SQL code
                 if ($this->isDuplicateName($name, $companyId, $id)) {
-                    $stmt = $this->db->prepare("UPDATE {$this->table} SET post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_code=COALESCE(NULLIF(category_code, ''), ?), post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                     if (!$stmt) throw new Exception($this->db->error);
-                    $stmt->bind_param('si', $this->username, $id);
+                    $stmt->bind_param('ssi', $code, $this->username, $id);
                 } else {
-                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_name=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
+                    $stmt = $this->db->prepare("UPDATE {$this->table} SET category_code=COALESCE(NULLIF(category_code, ''), ?), category_name=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                     if (!$stmt) throw new Exception($this->db->error);
-                    $stmt->bind_param('ssi', $name, $this->username, $id);
+                    $stmt->bind_param('sssi', $code, $name, $this->username, $id);
                 }
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
@@ -202,12 +203,17 @@ class ProductCategoryService extends BaseService {
                 continue;
             }
 
-            // 2. A local category of the same name without a group: link it
-            $id = $this->findActiveCategoryId("SELECT id FROM {$this->table} WHERE company=? AND (sql_stock_group IS NULL OR sql_stock_group='') AND category_name IN (?, ?) AND status='0' ORDER BY id LIMIT 1", 'iss', $companyId, $name, $code);
+            // 2. A local category without a group with the same code, else the same name: link it
+            $unlinked = "SELECT id FROM {$this->table} WHERE company=? AND (sql_stock_group IS NULL OR sql_stock_group='') AND status='0'";
+            $id = $this->findActiveCategoryId($unlinked . " AND category_code=? ORDER BY id LIMIT 1", 'is', $companyId, $code);
+            if ($id <= 0) {
+                $id = $this->findActiveCategoryId($unlinked . " AND category_name IN (?, ?) ORDER BY id LIMIT 1", 'iss', $companyId, $name, $code);
+            }
             if ($id > 0) {
-                $stmt = $this->db->prepare("UPDATE {$this->table} SET sql_stock_group=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
+                // The local code follows SQL so the two never disagree
+                $stmt = $this->db->prepare("UPDATE {$this->table} SET category_code=?, sql_stock_group=?, post_to_sql='Y', is_manual='N', modified_by=? WHERE id=?");
                 if (!$stmt) throw new Exception($this->db->error);
-                $stmt->bind_param('ssi', $code, $this->username, $id);
+                $stmt->bind_param('sssi', $code, $code, $this->username, $id);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
                 $counts['linked']++;
@@ -215,9 +221,9 @@ class ProductCategoryService extends BaseService {
             }
 
             // 3. New category
-            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, sql_stock_group, post_to_sql, is_manual, created_by) VALUES (?, ?, ?, 'Y', 'N', ?)");
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_code, category_name, sql_stock_group, post_to_sql, is_manual, created_by) VALUES (?, ?, ?, ?, 'Y', 'N', ?)");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('isss', $companyId, $name, $code, $this->username);
+            $stmt->bind_param('issss', $companyId, $code, $name, $code, $this->username);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $stmt->close();
             $counts['added']++;
@@ -232,13 +238,13 @@ class ProductCategoryService extends BaseService {
         $ids = array_values(array_filter(array_map('intval', (array) $ids)));
         if (count($ids) > 0) {
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE id IN ($placeholders) AND status='0'");
+            $stmt = $this->db->prepare("SELECT id, company, category_code, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE id IN ($placeholders) AND status='0'");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
         } else {
             $companyId = (int) $companyId;
             // Categories with Post to SQL off are never posted
-            $stmt = $this->db->prepare("SELECT id, company, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE company=? AND status='0' AND post_to_sql='Y' AND is_manual='Y'");
+            $stmt = $this->db->prepare("SELECT id, company, category_code, category_name, sql_stock_group, post_to_sql FROM {$this->table} WHERE company=? AND status='0' AND post_to_sql='Y' AND is_manual='Y'");
             if (!$stmt) throw new Exception($this->db->error);
             $stmt->bind_param('i', $companyId);
         }
@@ -266,12 +272,16 @@ class ProductCategoryService extends BaseService {
                 $results[(int) $category['id']] = ['status' => 'failed', 'message' => "Post to SQL is off for category {$category['category_name']}"];
                 continue;
             }
-            $sent[] = $category;
-            // A category without a group creates one named after the category
+            // A category without a group creates one with its own Category Code
             $code = trim((string) $category['sql_stock_group']);
             if ($code === '') {
-                $code = strtoupper(trim((string) $category['category_name']));
+                $code = trim((string) ($category['category_code'] ?? ''));
             }
+            if ($code === '') {
+                $results[(int) $category['id']] = ['status' => 'failed', 'message' => "Set the category code of {$category['category_name']} first"];
+                continue;
+            }
+            $sent[] = $category;
             $groups[] = ['ref' => (int) $category['id'], 'code' => $code, 'data' => ['DESCRIPTION' => (string) $category['category_name']]];
         }
         if (count($groups) === 0) {
@@ -346,6 +356,19 @@ class ProductCategoryService extends BaseService {
             throw new Exception('Category name already exists');
         }
 
+        $code = $this->normaliseCode($f['categoryCode'] ?? '');
+        if (!empty($f['id'])) {
+            // SQL cannot rename a stock group code, so a linked category keeps its code
+            $linkedCode = $this->getLinkedCode($f['id']);
+            if ($linkedCode !== null) {
+                $code = $linkedCode;
+            }
+        }
+        $codeError = $this->checkCode($code, $f['company'], $f['id']);
+        if ($codeError !== '') {
+            throw new Exception($codeError);
+        }
+
         $isSales = in_array('Sales', $f['transactionStatus']) ? 'Y' : 'N';
         $isPurchase = in_array('Purchase', $f['transactionStatus']) ? 'Y' : 'N';
         $isLocal = in_array('Local', $f['transactionStatus']) ? 'Y' : 'N';
@@ -355,16 +378,16 @@ class ProductCategoryService extends BaseService {
         $isSawnTimber = ($f['isSawnTimber'] ?? 'N') === 'Y' ? 'Y' : 'N';
 
         if (!empty($f['id'])) {
-            $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, category_name=?, post_to_sql=?, is_sales=?, is_purchase=?, is_local=?, is_port=?, is_misc=?, is_production=?, is_sawn_timber=?, is_manual='Y', modified_by=? WHERE id=?");
+            $stmt = $this->db->prepare("UPDATE {$this->table} SET company=?, category_code=?, category_name=?, post_to_sql=?, is_sales=?, is_purchase=?, is_local=?, is_port=?, is_misc=?, is_production=?, is_sawn_timber=?, is_manual='Y', modified_by=? WHERE id=?");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('sssssssssssi', $f['company'], $f['categoryName'], $f['postToSql'], $isSales, $isPurchase, $isLocal, $isPort, $isMisc, $isProduction, $isSawnTimber, $this->username, $f['id']);
+            $stmt->bind_param('ssssssssssssi', $f['company'], $code, $f['categoryName'], $f['postToSql'], $isSales, $isPurchase, $isLocal, $isPort, $isMisc, $isProduction, $isSawnTimber, $this->username, $f['id']);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $stmt->close();
             return ['id' => $f['id']];
         } else {
-            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, post_to_sql, is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_code, category_name, post_to_sql, is_sales, is_purchase, is_local, is_port, is_misc, is_production, is_sawn_timber, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             if (!$stmt) throw new Exception($this->db->error);
-            $stmt->bind_param('sssssssssss', $f['company'], $f['categoryName'], $f['postToSql'], $isSales, $isPurchase, $isLocal, $isPort, $isMisc, $isProduction, $isSawnTimber, $this->username);
+            $stmt->bind_param('ssssssssssss', $f['company'], $code, $f['categoryName'], $f['postToSql'], $isSales, $isPurchase, $isLocal, $isPort, $isMisc, $isProduction, $isSawnTimber, $this->username);
             if (!$stmt->execute()) throw new Exception($stmt->error);
             $id = $stmt->insert_id;
             $stmt->close();
@@ -501,19 +524,86 @@ class ProductCategoryService extends BaseService {
                 continue;
             }
             
+            $categoryCode = $this->normaliseCode($row['CategoryCode'] ?? '');
+            $codeError = $this->checkCode($categoryCode, $company);
+            if ($codeError !== '') {
+                $errors[] = "Row {$rowNum}: {$codeError}";
+                continue;
+            }
+
             // Check duplicate (scoped to the same company)
             if ($this->isDuplicateName($categoryName, $company)) {
                 $errors[] = "Row {$rowNum}: Category Name '{$categoryName}' already exists";
                 continue;
             }
-            
-            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_name, post_to_sql, created_by) VALUES (?, ?, ?, ?)");
-            $stmt->bind_param('ssss', $company, $categoryName, $postToSql, $this->username);
+
+            $stmt = $this->db->prepare("INSERT INTO {$this->table} (company, category_code, category_name, post_to_sql, created_by) VALUES (?, ?, ?, ?, ?)");
+            $stmt->bind_param('sssss', $company, $categoryCode, $categoryName, $postToSql, $this->username);
             $stmt->execute();
             $stmt->close();
         }
         
         return $errors;
+    }
+
+    private function normaliseCode($code) {
+        return mb_strtoupper(trim((string) $code));
+    }
+
+    // The code becomes the SQL stock group code, which SQL silently cuts at 20 characters
+    private function checkCode($code, $company, $excludeId = null) {
+        if ($code === '') {
+            return 'Category code is required';
+        }
+        if (mb_strlen($code) > 20) {
+            return 'Category code must be 20 characters or less';
+        }
+        $sql = "SELECT id FROM {$this->table} WHERE category_code=? AND company <=> ? AND status='0'";
+        $types = 'ss';
+        $params = [$code, $company];
+        if ($excludeId) {
+            $sql .= " AND id != ?";
+            $types .= 'i';
+            $params[] = (int) $excludeId;
+        }
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param($types, ...$params);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $stmt->store_result();
+        $isDuplicate = $stmt->num_rows > 0;
+        $stmt->close();
+        if ($isDuplicate) {
+            return "Category code {$code} already exists";
+        }
+        return '';
+    }
+
+    // The stored code of a category linked to SQL, null when it is not linked yet
+    private function getLinkedCode($id) {
+        $id = (int) $id;
+        $stmt = $this->db->prepare("SELECT category_code, sql_stock_group FROM {$this->table} WHERE id=?");
+        if (!$stmt) {
+            throw new Exception($this->db->error);
+        }
+        $stmt->bind_param('i', $id);
+        if (!$stmt->execute()) {
+            throw new Exception($stmt->error);
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row || trim((string) $row['sql_stock_group']) === '') {
+            return null;
+        }
+        $code = trim((string) $row['category_code']);
+        if ($code === '') {
+            $code = mb_substr(trim((string) $row['sql_stock_group']), 0, 20);
+        }
+        return $code;
     }
 
     private function isDuplicateName($name, $company, $excludeId = null) {
