@@ -208,12 +208,19 @@ class SupplierService extends BaseService {
     public function delete($id, $isMulti) {
         if ($isMulti) {
             $ids = is_array($id) ? implode(',', array_map('intval', $id)) : $id;
-            $stmt = $this->db->prepare("UPDATE Supplier SET status='1' WHERE id IN ({$ids})");
+            // modified_by is the audit trigger's action_by, so it must be set
+            $stmt = $this->db->prepare("UPDATE Supplier SET status='1', modified_by=? WHERE id IN ({$ids})");
+            if (!$stmt) {
+                throw new Exception($this->db->error);
+            }
+            $stmt->bind_param('s', $this->username);
         } else {
-            $stmt = $this->db->prepare("UPDATE Supplier SET status='1' WHERE id=?");
-            $stmt->bind_param('s', $id);
+            $stmt = $this->db->prepare("UPDATE Supplier SET status='1', modified_by=? WHERE id=?");
+            if (!$stmt) {
+                throw new Exception($this->db->error);
+            }
+            $stmt->bind_param('ss', $this->username, $id);
         }
-        if (!$stmt) throw new Exception($this->db->error);
         if (!$stmt->execute()) throw new Exception($stmt->error);
         $stmt->close();
     }
@@ -293,9 +300,9 @@ class SupplierService extends BaseService {
         $supplierCode = 'S' . date('ymdHis') . rand(100, 999);
         $isManual = 'Y';
 
-        $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, name, is_manual, created_by) VALUES (?, ?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO Supplier (company, supplier_code, name, is_manual, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?)");
         if (!$stmt) throw new Exception($this->db->error);
-        $stmt->bind_param('issss', $companyId, $supplierCode, $supplierName, $isManual, $this->username);
+        $stmt->bind_param('isssss', $companyId, $supplierCode, $supplierName, $isManual, $this->username, $this->username);
         if (!$stmt->execute()) throw new Exception($stmt->error);
         $stmt->close();
 
