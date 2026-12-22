@@ -274,7 +274,8 @@ class DeliveryOrderService extends AccountingService {
         $type = $post['type'] ?? '';
         if ($type === 'MULTI') {
             $rows = [];
-            foreach ($this->fetchSelected($post['userID'] ?? '', $post['company'] ?? null, true) as $group) {
+            // The ticked id only identifies the group, so it may itself be synced already
+            foreach ($this->fetchSelected($post['userID'] ?? '', $post['company'] ?? null) as $group) {
                 $rows = array_merge($rows, $this->fetchGroupWeights($group, $post['fromDate'] ?? '', $post['toDate'] ?? ''));
             }
         } else if ($type === 'MULTIDO') {
@@ -352,8 +353,9 @@ class DeliveryOrderService extends AccountingService {
      * $qtyColumn * $toMt = the row's quantity in MT (unit_price is per MT).
      */
     private function prepareForPost($rows, $qtyColumn, $toMt) {
-        $items    = [];
-        $projects = [];
+        $items     = [];
+        $customers = [];
+        $projects  = [];
         $itemService = new ItemService($this->db, $this->username);
         $errors   = [];
 
@@ -363,8 +365,17 @@ class DeliveryOrderService extends AccountingService {
             $rows[$i]['sql_uom']    = SqlPayloadBuilder::UOM;
             $rows[$i]['uom_per_mt'] = 1;
 
-            if (trim((string) ($row['customer_code'] ?? '')) === '') {
+            $customerCode = trim((string) ($row['customer_code'] ?? ''));
+            if ($customerCode === '') {
                 $problems[] = 'no customer code';
+            } else {
+                $key = $companyId . '|' . $customerCode;
+                if (!array_key_exists($key, $customers)) {
+                    $customers[$key] = !empty($this->fetchAll("SELECT 1 FROM Customer WHERE customer_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$customerCode, $companyId]));
+                }
+                if (!$customers[$key]) {
+                    $problems[] = 'customer ' . $customerCode . ' not found or manual';
+                }
             }
 
             $productCode = trim((string) ($row['product_code'] ?? ''));
@@ -374,7 +385,7 @@ class DeliveryOrderService extends AccountingService {
                 $key = $companyId . '|' . $productCode;
                 if (!array_key_exists($key, $items)) {
                     $found = $this->fetchAll(
-                        "SELECT c.category_name, c.post_to_sql
+                        "SELECT p.is_manual, c.category_name, c.post_to_sql
                             FROM Product p
                             LEFT JOIN Product_Categories c ON c.id = p.category AND c.company = p.company
                             WHERE p.product_code = ? AND p.company = ? AND p.status = '0' LIMIT 1",
@@ -389,6 +400,9 @@ class DeliveryOrderService extends AccountingService {
                 if ($item === null) {
                     $problems[] = 'item ' . $productCode . ' not found';
                 } else {
+                    if ($item['is_manual'] !== 'N') {
+                        $problems[] = 'item ' . $productCode . ' is manual';
+                    }
                     if ($item['category_name'] === null) {
                         $problems[] = 'item ' . $productCode . ' has no category';
                     } else if ($item['post_to_sql'] !== 'Y') {

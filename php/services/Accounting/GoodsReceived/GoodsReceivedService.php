@@ -173,7 +173,8 @@ class GoodsReceivedService extends AccountingService {
         $type = $post['type'] ?? '';
         if ($type === 'MULTI') {
             $rows = [];
-            foreach ($this->fetchSelected($post['userID'] ?? '', $post['company'] ?? null, true) as $group) {
+            // The ticked id only identifies the group, so it may itself be synced already
+            foreach ($this->fetchSelected($post['userID'] ?? '', $post['company'] ?? null) as $group) {
                 $rows = array_merge($rows, $this->fetchGroupWeights($group, $post['fromDate'] ?? '', $post['toDate'] ?? ''));
             }
         } else if ($type === 'MULTIGR') {
