@@ -74,13 +74,41 @@ class ApiService extends BaseService {
         // The API call can outlive the DB connection - reconnect before anything else uses it
         $this->ensureConnection();
 
+        // Raw COM errors are made readable here, so the screens, the queue and Api_Log all get the same text
+        $data = json_decode((string) $response, true);
+        $readable = $this->makeErrorsReadable($data);
+        if ($readable !== $data) {
+            $data = $readable;
+            $response = json_encode($data, JSON_UNESCAPED_UNICODE);
+        }
+
         return [
             'logId'    => $logId,
             'httpCode' => $httpCode,
             'error'    => $error,
             'raw'      => $response,
-            'data'     => json_decode((string) $response, true),
+            'data'     => $data,
         ];
+    }
+
+    /**
+     * The decoded response with its message and every result's reason passed through getSqlErrorText()
+     */
+    private function makeErrorsReadable($data) {
+        if (!is_array($data)) {
+            return $data;
+        }
+        if (!empty($data['message']) && is_string($data['message'])) {
+            $data['message'] = $this->getSqlErrorText($data['message']);
+        }
+        if (isset($data['results']) && is_array($data['results'])) {
+            foreach ($data['results'] as $index => $item) {
+                if (is_array($item) && !empty($item['reason']) && is_string($item['reason'])) {
+                    $data['results'][$index]['reason'] = $this->getSqlErrorText($item['reason']);
+                }
+            }
+        }
+        return $data;
     }
 
     /**
@@ -183,11 +211,15 @@ class ApiService extends BaseService {
     /**
      * Readable text of a SQL Account COM error, e.g.
      * "(-2147352567, 'Exception occurred.', (0, None, 'Please select shipper.', None, 0, -2147418113), None)" -> "Please select shipper."
+     * Text before the COM error is kept, e.g. "Login failed for user ...: (-2147352567, ...)" -> "Login failed for user ...: Invalid user name or password"
      */
     public function getSqlErrorText($reason) {
         $reason = (string) $reason;
-        if (preg_match("/\(0, [^,]*, '((?:[^'\\\\]|\\\\.)*)'/", $reason, $match)) {
-            return $match[1];
+        // The connector (Python) quotes the text with " instead of ' when it contains an apostrophe
+        $quoted = '(?:\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")';
+        if (preg_match('/^(.*?)\((?:-\d+, .*?\()?0, (?:None|' . $quoted . '), (' . $quoted . ')/s', $reason, $match)) {
+            $text = strtr(substr($match[2], 1, -1), ['\\\\' => '\\', '\\\'' => '\'', '\\"' => '"', '\\r' => '', '\\n' => ' ', '\\t' => ' ']);
+            return $match[1] . trim($text);
         }
         if ($reason === '') {
             return 'Failed to post';
