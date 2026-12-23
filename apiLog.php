@@ -78,13 +78,37 @@ if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
                                                 <div class="col-3">
                                                     <div class="mb-3">
                                                         <label for="servicesSearch" class="form-label"><?=$languageArray['service_name_code'][$language]?></label>
-                                                        <select id="servicesSearch" class="form-select">
+                                                        <select id="servicesSearch" class="form-select select2">
                                                             <option value="" selected><?=$languageArray['all_code'][$language]?></option>
-                                                            <option value="PostDeliveryOrder">PostDeliveryOrder</option>
-                                                            <option value="PostGoodReceived">PostGoodReceived</option>
-                                                            <option value="PullCustomer">PullCustomer</option>
-                                                            <option value="PullSupplier">PullSupplier</option>
-                                                            <option value="PullItem">PullItem</option>
+                                                            <optgroup label="<?=$languageArray['delivery_order_code'][$language] ?? 'Delivery Order'?>">
+                                                                <option value="PostDeliveryOrder">PostDeliveryOrder</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['goods_received_code'][$language] ?? 'Goods Received'?>">
+                                                                <option value="PostGoodReceived">PostGoodReceived</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['stock_transfer_code'][$language] ?? 'Stock Transfer'?>">
+                                                                <option value="PostStockTransfer">PostStockTransfer</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['customer_code'][$language] ?? 'Customer'?>">
+                                                                <option value="PullCustomer">PullCustomer</option>
+                                                                <option value="PostCustomerBatch">PostCustomerBatch</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['supplier_code'][$language] ?? 'Supplier'?>">
+                                                                <option value="PullSupplier">PullSupplier</option>
+                                                                <option value="PostSupplierBatch">PostSupplierBatch</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['product_category_code'][$language] ?? 'Item Category'?>">
+                                                                <option value="PullStockGroup">PullStockGroup</option>
+                                                                <option value="PostStockGroupBatch">PostStockGroupBatch</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['items_code'][$language] ?? 'Items'?>">
+                                                                <option value="PullItem">PullItem</option>
+                                                                <option value="PostItemBatch">PostItemBatch</option>
+                                                            </optgroup>
+                                                            <optgroup label="<?=$languageArray['locations_code'][$language] ?? 'Locations'?>">
+                                                                <option value="PullLocation">PullLocation</option>
+                                                                <option value="PostLocationBatch">PostLocationBatch</option>
+                                                            </optgroup>
                                                         </select>
                                                     </div>
                                                 </div>
@@ -223,6 +247,22 @@ $(function () {
     $(".flatpickrEnd").flatpickr({
         defaultDate: new Date(),
         dateFormat: "d-m-Y"
+    });
+
+    $('#servicesSearch').select2({
+        width: '100%'
+    });
+
+    // Apply custom styling to Select2 elements in search bar
+    $('.select2-container .select2-selection--single').css({
+        'padding-top': '4px',
+        'padding-bottom': '4px',
+        'height': 'auto'
+    });
+
+    $('.select2-container .select2-selection__arrow').css({
+        'padding-top': '33px',
+        'height': 'auto'
     });
 
     // Log values come from external calls - always render as text, never as HTML
