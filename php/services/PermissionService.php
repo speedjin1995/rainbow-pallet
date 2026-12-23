@@ -276,6 +276,7 @@ class PermissionService extends BaseService {
             ['name' => 'view_all_plants', 'modules' => [
                 ['Delivery Order', 'Accounting'],
                 ['Goods Received', 'Accounting'],
+                ['Stock Transfer', 'Accounting'],
                 ['Sales', 'Reports'], 
                 ['Purchase', 'Reports'], 
                 ['Production', 'Reports'], 
@@ -309,6 +310,7 @@ class PermissionService extends BaseService {
                 ['User Setup', 'User Management'],
                 ['Delivery Order', 'Accounting'],
                 ['Goods Received', 'Accounting'],
+                ['Stock Transfer', 'Accounting'],
                 ['Sales', 'Reports'], 
                 ['Purchase', 'Reports'], 
                 ['Port', 'Reports'], 
@@ -364,6 +366,7 @@ class PermissionService extends BaseService {
             ['name' => 'export', 'modules' => [
                 ['Delivery Order', 'Accounting'], 
                 ['Goods Received', 'Accounting'], 
+                ['Stock Transfer', 'Accounting'],
                 ['Audit Log', 'Reports'], 
                 ['Api Log', 'Reports'],
                 ['Sales', 'Reports'], 
@@ -380,6 +383,7 @@ class PermissionService extends BaseService {
                 // ['Payment Voucher', 'Accounting'], 
                 ['Delivery Order', 'Accounting'], 
                 ['Goods Received', 'Accounting'],
+                ['Stock Transfer', 'Accounting'],
                 ['Customer', 'Master Data'],
                 ['Supplier', 'Master Data'],
                 ['Items', 'Master Data'],

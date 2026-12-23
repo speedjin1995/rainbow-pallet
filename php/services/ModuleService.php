@@ -150,6 +150,7 @@ class ModuleService extends BaseService {
             ['name' => 'Api Log', 'category' => 'Reports'],
             ['name' => 'Delivery Order', 'category' => 'Accounting'],
             ['name' => 'Goods Received', 'category' => 'Accounting'],
+            ['name' => 'Stock Transfer', 'category' => 'Accounting'],
             // ['name' => 'Payment Voucher', 'category' => 'Accounting'],
             ['name' => 'Sales', 'category' => 'Weighing'],
             ['name' => 'Purchase', 'category' => 'Weighing'],
