@@ -6,7 +6,7 @@ require_once __DIR__ . '/../Api/ApiService.php';
 
 /**
  * Shared base of the Accounting services that list weighings, export them to Excel,
- * post them to SQL Accounting and update their prices (Delivery Order, Goods Received).
+ * post them to SQL Accounting and update their prices (Delivery Order, Goods Received; Stock Transfer has no prices).
  *
  * A subclass defines:
  * - MODULE         its Accounting module name (permissions)
@@ -349,7 +349,8 @@ abstract class AccountingService extends BaseService {
      * [line (EXPORT_FIELDS values), qty, unit price, remarks].
      */
     protected function buildExcel($rows, $fileName, callable $lineMapper) {
-        $includePrice = hasModulePermission('Accounting', static::MODULE, ['include_price']);
+        // SADMIN passes every permission check, so a module without prices (no price fields) is left out here
+        $includePrice = !empty(static::EXPORT_PRICE_FIELDS) && hasModulePermission('Accounting', static::MODULE, ['include_price']);
 
         $fields = static::EXPORT_FIELDS;
         if ($includePrice) {

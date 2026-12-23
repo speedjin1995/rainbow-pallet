@@ -119,6 +119,12 @@
                                 <a href="goodsReceived.php" class="nav-link"><?=$languageArray['goods_received_code'][$language]?></a>
                             </li>
                             <?php endif; ?>
+
+                            <?php if(hasModulePermission('Accounting', 'Stock Transfer', ['view', 'create', 'edit'])): ?>
+                            <li class="nav-item">
+                                <a href="stockTransfer.php" class="nav-link"><?=$languageArray['stock_transfer_code'][$language] ?? 'Stock Transfer'?></a>
+                            </li>
+                            <?php endif; ?>
                         </ul>
                     </div>
                 </li>
