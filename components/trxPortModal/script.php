@@ -18,6 +18,15 @@
     var settings = { onSaved: null };
 
     $(function () {
+        inModal('.select2').select2({
+            allowClear: true,
+            placeholder: 'Please Select',
+            width: '100%',
+            dropdownParent: $('#trxPortModal')
+        });
+        inModal('.select2-selection--single').css({ 'padding-top': '4px', 'padding-bottom': '4px', 'height': 'auto' });
+        inModal('.select2-selection__arrow').css({ 'padding-top': '33px', 'height': 'auto' });
+
         inModal('#submitTrxPort').on('click', function(){
             saveTrxPort();
         });
@@ -36,15 +45,40 @@
             var obj = JSON.parse(data);
 
             if (obj.status === 'success'){
-                inModal('#portSpQty').val(obj.message.port_sp_qty);
+                // SP quantity starts as our nett weight until it is saved
+                inModal('#portSpQty').val(obj.message.port_sp_qty || obj.message.nett_weight1);
                 inModal('#portRefNo').val(obj.message.port_ref_no);
-                inModal('#portLocation').val(obj.message.port_location);
+                fillLocations('#portFromLocation', obj.message.locations, obj.message.port_from_location);
+                fillLocations('#portLocation', obj.message.locations, obj.message.port_location);
+                inModal('#portNoLocations').toggle(obj.message.locations.length === 0);
                 $('#trxPortModal').modal('show');
             }
             else {
                 notify('#failBtn', obj.message);
             }
         });
+    }
+
+    // Locations of the weighing's company that are in SQL. A saved value no longer in SQL stays selectable, so it is not lost
+    function fillLocations(selector, locations, current) {
+        var select = inModal(selector).empty().append(new Option('', ''));
+        var found = false;
+
+        $.each(locations, function(i, location){
+            var text = location.location_code;
+            if (location.location_name !== location.location_code) {
+                text += ' - ' + location.location_name;
+            }
+            select.append(new Option(text, location.location_code));
+            if (location.location_code === current) {
+                found = true;
+            }
+        });
+
+        if (current && !found) {
+            select.append(new Option(current, current));
+        }
+        select.val(current).trigger('change');
     }
 
     function saveTrxPort() {

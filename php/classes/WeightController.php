@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../services/WeightService.php';
+require_once __DIR__ . '/../services/LocationService.php';
 require_once __DIR__ . '/../services/PrintService.php';
 require_once __DIR__ . '/../services/DocumentNumberService.php';
 require_once __DIR__ . '/../services/TableColumnService.php';
@@ -158,8 +159,12 @@ class WeightController extends BaseController {
         if (!$id) $this->failed('Missing weight record');
         $isContainer = $this->getPost('isContainer') === 'Y' ? 'Y' : 'N';
 
+        $locations = [];
         try {
             $record = $this->service->getTrxPort($id, $isContainer);
+            if ($record) {
+                $locations = (new LocationService($this->db, $this->username))->getSqlLocations(intval($record['company_id']));
+            }
         } catch (Exception $e) {
             error_log('Transfer to port get: ' . $e->getMessage());
             $this->failed('Something went wrong');
@@ -177,11 +182,19 @@ class WeightController extends BaseController {
             $portSpQty = $this->getPost('portSpQty');
             if ($portSpQty !== null && (!is_numeric($portSpQty) || strlen($portSpQty) > 10)) $this->failed('Invalid SP Quantity / Nett Weight');
 
+            if ($record['synced'] === 'Y') $this->failed('This weighing is already posted to SQL');
+
+            $portFromLocation = $this->getPost('portFromLocation');
             $portLocation = $this->getPost('portLocation');
-            if ($portLocation !== null && mb_strlen($portLocation) > 255) $this->failed('Invalid location');
+            $sqlCodes = array_column($locations, 'location_code');
+            foreach (['port_from_location' => $portFromLocation, 'port_location' => $portLocation] as $column => $code) {
+                // A value saved before may no longer be in SQL: it can stay, posting blocks it
+                if ($code !== null && $code !== $record[$column] && !in_array($code, $sqlCodes, true)) $this->failed('Invalid location');
+            }
+            if ($portFromLocation !== null && $portFromLocation === $portLocation) $this->failed('From and To location cannot be the same');
 
             try {
-                $this->service->saveTrxPort($id, $isContainer, $portSpQty, $this->getPost('portRefNo'), $portLocation);
+                $this->service->saveTrxPort($id, $isContainer, $portSpQty, $this->getPost('portRefNo'), $portFromLocation, $portLocation);
             } catch (Exception $e) {
                 error_log('Transfer to port save: ' . $e->getMessage());
                 $this->failed('Something went wrong');
@@ -192,7 +205,10 @@ class WeightController extends BaseController {
         echo json_encode(['status' => 'success', 'message' => [
             'port_sp_qty'   => $record['port_sp_qty'] ?? '',
             'port_ref_no'   => $record['port_ref_no'] ?? '',
+            'port_from_location' => $record['port_from_location'] ?? '',
             'port_location' => $record['port_location'] ?? '',
+            'nett_weight1'  => $record['nett_weight1'] ?? '',
+            'locations'     => $locations,
         ]]);
     }
 

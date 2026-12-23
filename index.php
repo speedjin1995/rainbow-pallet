@@ -1599,11 +1599,12 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
         <div class="row">
             <p><span><strong style="font-size:120%; text-decoration: underline;"><?=$languageArray['trx_to_port_code'][$language]?></strong></span><br>
             <div class="col-6">
-                <p><strong><?=$languageArray['sp_quantity_nett_weight_code'][$language]?>:</strong> ${row.port_sp_qty || ''}</p>
+                <p><strong><?=$languageArray['sp_quantity_nett_weight_code'][$language]?>:</strong> ${row.port_sp_qty || row.nett_weight1 || ''}</p>
                 <p><strong><?=$languageArray['ref_no_code'][$language]?>:</strong> ${row.port_ref_no || ''}</p>
             </div>
             <div class="col-6">
-                <p><strong><?=$languageArray['location_code'][$language]?>:</strong> ${row.port_location || ''}</p>
+                <p><strong><?=$languageArray['from_location_code'][$language] ?? 'From Location'?>:</strong> ${row.port_from_location_name || ''}</p>
+                <p><strong><?=$languageArray['to_location_code'][$language] ?? 'To Location'?>:</strong> ${row.port_location_name || ''}</p>
             </div>
         </div>` : ''}
         `;
