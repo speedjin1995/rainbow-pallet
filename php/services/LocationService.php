@@ -94,6 +94,10 @@ class LocationService extends BaseService {
         $plant         = trim($post['plant']);
         $weighingCount = isset($post['weighingCount']) && $post['weighingCount'] !== '' ? trim($post['weighingCount']) : '2';
 
+        // SQL Account keeps only 20 characters of a location code
+        if (mb_strlen($locationCode) > 20) {
+            throw new Exception('Location code must be 20 characters or less');
+        }
         if ($this->isDuplicate('location_code', $locationCode, $company)) {
             throw new Exception('Location code already exists');
         }
@@ -146,6 +150,10 @@ class LocationService extends BaseService {
         $plant         = trim($post['plant']);
         $weighingCount = isset($post['weighingCount']) && $post['weighingCount'] !== '' ? trim($post['weighingCount']) : '2';
 
+        // SQL Account keeps only 20 characters of a location code
+        if (mb_strlen($locationCode) > 20) {
+            throw new Exception('Location code must be 20 characters or less');
+        }
         if ($this->isDuplicate('location_code', $locationCode, $company, $id)) {
             throw new Exception('Location code already exists');
         }

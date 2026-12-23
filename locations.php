@@ -153,7 +153,7 @@
                                                             </div>
                                                             <div class="col-md-6">
                                                                 <label for="locationCode" class="form-label mb-1"><?=$languageArray['location_code_code'][$language]?> <span class="text-danger">*</span></label>
-                                                                <input type="text" class="form-control" id="locationCode" name="locationCode" placeholder="Location Code" required>
+                                                                <input type="text" class="form-control" id="locationCode" name="locationCode" placeholder="Location Code" maxlength="20" required>
                                                                 <div class="invalid-feedback">
                                                                     <?=$languageArray['please_fill_in_the_field_code'][$language]?>
                                                                 </div>
