@@ -85,6 +85,8 @@ if (!hasModulePermission('Reports', 'Api Log', ['view'])) {
                                                             <option value="PullCustomer">PullCustomer</option>
                                                             <option value="PullSupplier">PullSupplier</option>
                                                             <option value="PullItem">PullItem</option>
+                                                            <option value="PullLocation">PullLocation</option>
+                                                            <option value="PostLocationBatch">PostLocationBatch</option>
                                                         </select>
                                                     </div>
                                                 </div>

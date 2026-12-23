@@ -327,7 +327,22 @@
                                                             <div>
                                                                 <h5 class="card-title mb-0 text-white"><?=$languageArray['previous_records_code'][$language]?></h5>
                                                             </div>
-                                                            <div class="flex-shrink-0">
+                                                            <div class="flex-shrink-0 d-flex gap-2">
+                                                                <?php if(hasModulePermission('Master Data', 'Locations', ['pull_from_sql']) || hasModulePermission('Master Data', 'Locations', ['post_to_sql'])): ?>
+                                                                <div class="dropdown">
+                                                                    <button type="button" class="btn btn-warning dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                        <i class="ri-database-2-line align-middle me-1"></i> SQL
+                                                                    </button>
+                                                                    <ul class="dropdown-menu dropdown-menu-end">
+                                                                        <?php if(hasModulePermission('Master Data', 'Locations', ['pull_from_sql'])): ?>
+                                                                        <li><button type="button" id="pullSql" class="dropdown-item"><i class="ri-download-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['pull_from_sql_code'][$language] ?? 'Pull From SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                        <?php if(hasModulePermission('Master Data', 'Locations', ['post_to_sql'])): ?>
+                                                                        <li><button type="button" id="postSqlBulk" class="dropdown-item"><i class="ri-upload-cloud-2-line align-middle me-2 text-muted"></i><?=$languageArray['post_to_sql_code'][$language] ?? 'Post To SQL'?></button></li>
+                                                                        <?php endif; ?>
+                                                                    </ul>
+                                                                </div>
+                                                                <?php endif; ?>
                                                                 <?php if(hasModulePermission('Master Data', 'Locations', ['create'])): ?>
                                                                 <button type="button" id="addLocation" class="btn btn-success waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#addModal">
                                                                     <i class="ri-add-circle-line align-middle me-1"></i>
@@ -341,13 +356,13 @@
                                                         <table id="locationTable" class="table md-list table-bordered nowrap table-striped align-middle" style="width:100%">
                                                             <thead>
                                                                 <tr>
-                                                                    <!-- <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th> -->
+                                                                    <th><input type="checkbox" id="selectAllCheckbox" class="selectAllCheckbox"></th>
                                                                     <th><?=$languageArray['company_code'][$language]?></th>
                                                                     <th><?=$languageArray['location_code_code'][$language]?></th>
                                                                     <th><?=$languageArray['location_name_code'][$language]?></th>
                                                                     <th><?=$languageArray['weighing_count_code'][$language]?></th>
                                                                     <th><?=$languageArray['plant_code'][$language]?></th>
-                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Locations', ['edit']), hasModulePermission('Master Data', 'Locations', ['cancelled'])])?></th>
+                                                                    <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Master Data', 'Locations', ['edit']), hasModulePermission('Master Data', 'Locations', ['cancelled']), hasModulePermission('Master Data', 'Locations', ['post_to_sql'])])?></th>
                                                                 </tr>
                                                             </thead>
                                                         </table>
@@ -445,15 +460,69 @@ $(function () {
         $('#serialPort').html(options);
     });
 
-    // $('#selectAllCheckbox').on('change', function() {
-    //     var checkboxes = $('#locationTable tbody input[type="checkbox"]');
-    //     checkboxes.prop('checked', $(this).prop('checked')).trigger('change');
-    // });
+    $('#selectAllCheckbox').on('change', function() {
+        var checkboxes = $('#locationTable tbody input[type="checkbox"]');
+        checkboxes.prop('checked', $(this).prop('checked')).trigger('change');
+    });
 
     renderTable();
 
     $('#filterSearch').on('click', function() {
         renderTable();
+    });
+
+    $('#pullSql').on('click', function(){
+        if (!confirm('Pull locations from SQL? Existing locations with the same code will be updated, except those with local changes not posted to SQL. Plant and port setup stay the same.')) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        $('#spinnerLoading').show();
+
+        $.post('php/modules/locations/index.php', {action: 'pull', company: $('#companySearch').val() || ''}, function(data){
+            var obj = JSON.parse(data);
+
+            if (obj.status === 'success') {
+                toastr["success"](obj.message, "Success:");
+                table.ajax.reload();
+            }
+            else {
+                toastr["error"](obj.message, "Failed:");
+            }
+        }).fail(function(){
+            toastr["error"]("Failed to pull from SQL", "Failed:");
+        }).always(function(){
+            button.prop('disabled', false);
+            $('#spinnerLoading').hide();
+        });
+    });
+
+    // Post To SQL - the ticked locations, or every unposted location matching the filters when none is ticked
+    $('#postSqlBulk').on('click', function(){
+        var selectedIds = [];
+
+        $("#locationTable tbody input[type='checkbox']").each(function () {
+            if (this.checked) {
+                selectedIds.push($(this).val());
+            }
+        });
+
+        var confirmText = <?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>;
+        var type = 'ALL';
+        if (selectedIds.length > 0) {
+            confirmText = <?=json_encode($languageArray['confirm_post_sql_items_code'][$language] ?? 'Are you sure you want to post these items to SQL?')?>;
+            type = 'MULTI';
+        }
+        if (!confirm(confirmText)) {
+            return;
+        }
+
+        var button = $(this);
+        button.prop('disabled', true);
+        sendPostToSql(type, selectedIds, function () {
+            button.prop('disabled', false);
+        });
     });
 
     $('#submitLocation').on('click', function(){
@@ -550,16 +619,25 @@ function renderTable(){
             'url':'php/modules/locations/index.php',
             'data': { action: 'getAll', companyId: companyId, locationCode: locationCode, locationName: locationName }
         },
+        'order': [[1, 'asc']],
+        'rowCallback': function(row, data) {
+            if (data.is_manual === 'Y') {
+                $(row).css('background-color', '#ffcccc');
+            }
+        },
+        'drawCallback': function () {
+            $('#selectAllCheckbox').prop('checked', false);
+        },
         'columns': [
-            // {
-            //     // Add a checkbox with a unique ID for each row
-            //     data: 'id', // Assuming 'serialNo' is a unique identifier for each row
-            //     className: 'select-checkbox',
-            //     orderable: false,
-            //     render: function (data, type, row) {
-            //         return '<input type="checkbox" class="select-checkbox" id="checkbox_' + data + '" value="'+data+'"/>';
-            //     }
-            // },
+            {
+                // Add a checkbox with a unique ID for each row
+                data: 'id', // Assuming 'serialNo' is a unique identifier for each row
+                className: 'select-checkbox',
+                orderable: false,
+                render: function (data, type, row) {
+                    return '<input type="checkbox" class="select-checkbox" id="checkbox_' + data + '" value="'+data+'"/>';
+                }
+            },
             { data: 'company_name' },
             { data: 'location_code' },
             { data: 'location_name' },
@@ -570,7 +648,7 @@ function renderTable(){
                 orderable: false,
                 responsivePriority: 1,
                 render: function ( data, type, row ) {
-                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Locations'] && ['edit', 'cancelled'].some(p => permissions['Master Data']['Locations'].includes(p)))) {
+                    if (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Locations'] && ['edit', 'cancelled', 'post_to_sql'].some(p => permissions['Master Data']['Locations'].includes(p)))) {
                         var buttons = `
                             <div class="dropdown d-inline-block">
                                 <button class="btn btn-soft-secondary btn-sm dropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -588,6 +666,15 @@ function renderTable(){
                                     <li>
                                         <a class="dropdown-item" id="portSetup${data}" onclick="openPortSetup(${data})">
                                             <i class="ri-settings-3-line align-bottom me-2 text-muted"></i> <?=$languageArray['port_setup_code'][$language]?>
+                                        </a>
+                                    </li>`;
+                        }
+
+                        if (row.is_manual === 'Y' && (isSADMIN || (permissions['Master Data'] && permissions['Master Data']['Locations'] && permissions['Master Data']['Locations'].includes('post_to_sql')))) {
+                            buttons += `
+                                    <li>
+                                        <a class="dropdown-item" id="postSql${data}" onclick="postToSql(${data})">
+                                            <i class="ri-upload-cloud-2-fill align-bottom me-2 text-muted"></i> <?=$languageArray['post_to_sql_code'][$language] ?? 'Post To SQL'?>
                                         </a>
                                     </li>`;
                         }
@@ -643,6 +730,42 @@ function edit(id){
             $("#failBtn").click();
         }
         $('#spinnerLoading').hide();
+    });
+}
+
+function postToSql(id) {
+    if (!confirm(<?=json_encode($languageArray['confirm_post_sql_code'][$language] ?? 'Are you sure you want to post to SQL?')?>)) {
+        return;
+    }
+
+    sendPostToSql('MULTI', [id], function () {});
+}
+
+function sendPostToSql(type, ids, done) {
+    $('#spinnerLoading').show();
+
+    $.post('php/modules/locations/index.php', {
+        action: 'post',
+        type: type,
+        ids: ids,
+        companyId: $('#companySearch').val() || '',
+        locationCode: $('#locationCodeSearch').val() || '',
+        locationName: $('#locationNameSearch').val() || ''
+    }, function (data) {
+        var obj = JSON.parse(data);
+
+        if (obj.status === 'success') {
+            toastr["success"](obj.message, "Success:");
+        }
+        else {
+            toastr["error"](obj.message, "Failed:");
+        }
+        table.ajax.reload();
+    }).fail(function () {
+        toastr["error"]("Failed to post to SQL", "Failed:");
+    }).always(function () {
+        $('#spinnerLoading').hide();
+        done();
     });
 }
 

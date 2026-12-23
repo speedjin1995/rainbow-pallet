@@ -5098,3 +5098,38 @@ DELIMITER ;
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'category_code_code', 'Category Code', '类别代码', 'Kod Kategori', 'श्रेणी कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'category_code_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'no_uom_conversion_code', 'No UOM conversion', '没有单位换算', 'Tiada penukaran UOM', 'UOM रूपान्तरण छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'no_uom_conversion_code');
+
+-- Locations pulled from SQL Account: is_manual = 'N' means the location code is in SQL
+ALTER TABLE `Location` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `company`;
+ALTER TABLE `Location_Log` ADD COLUMN IF NOT EXISTS `is_manual` VARCHAR(1) NOT NULL DEFAULT 'Y' AFTER `company`;
+
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_INS_LOCATION` AFTER INSERT ON `Location` FOR EACH ROW INSERT INTO Location_Log (
+    location_id, location_code, location_name, port_id, weighing_count, plant_id, company, is_manual, action_id, action_by, event_date
+) 
+VALUES (
+    NEW.id, NEW.location_code, NEW.location_name, NEW.port_id, NEW.weighing_count, NEW.plant_id, NEW.company, NEW.is_manual, 1, NEW.created_by, NEW.created_date
+)
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE OR REPLACE TRIGGER `TRG_UPD_LOCATION` BEFORE UPDATE ON `Location` FOR EACH ROW BEGIN
+    DECLARE action_value INT;
+
+    -- Check if status = 1, set action_id to 3, otherwise set to 2
+    IF NEW.status = 1 THEN
+        SET action_value = 3;
+    ELSE
+        SET action_value = 2;
+    END IF;
+
+    -- Insert into Location_Log table
+    INSERT INTO Location_Log (
+        location_id, location_code, location_name, port_id, weighing_count, plant_id, company, is_manual, action_id, action_by, event_date
+    ) 
+    VALUES (
+        NEW.id, NEW.location_code, NEW.location_name, NEW.port_id, NEW.weighing_count, NEW.plant_id, NEW.company, NEW.is_manual, action_value, NEW.modified_by, NEW.modified_date
+    );
+END
+$$
+DELIMITER ;
