@@ -338,7 +338,7 @@ if ($canEditSawnTimber) {
                                                                         <th><?=$languageArray['product_code'][$language]?></th>
                                                                         <th><?=$languageArray['plant_code'][$language]?></th>
                                                                         <th><?=$languageArray['delivery_date_code'][$language]?></th>
-                                                                        <th><?=$languageArray['total_delivery_amount_code'][$language]?></th>
+                                                                        <th><?=$languageArray['total_delivery_amount_code'][$language]?> (KG)</th>
                                                                         <th><?=$languageArray['issues_code'][$language] ?? 'Issues'?></th>
                                                                         <th><?=$languageArray['action_code'][$language]?><?=actionPermissionNote([hasModulePermission('Accounting', 'Delivery Order', ['post_to_sql'])])?></th>
                                                                     </tr>
@@ -1056,7 +1056,7 @@ if ($canEditSawnTimber) {
                 { data: 'product_name' },
                 { data: 'plant_name' },
                 { data: 'transaction_date' },
-                { data: 'order_weight' },
+                { data: 'total_deliver_amt' },
                 {
                     data: 'issues',
                     orderable: false,
@@ -1135,7 +1135,7 @@ if ($canEditSawnTimber) {
         <div class="expand-totals">
             <div class="expand-total">
                 <span class="expand-total-label"><?=$languageArray['total_delivery_amount_code'][$language]?></span>
-                <span class="expand-total-value">${displayWeightUom(row.totalDeliverAmt, row.uom, row.uom_per_mt)}</span>
+                <span class="expand-total-value">${displayWeightUom(row.totalDeliverAmt, 'KG', 1000)}</span>
             </div>`;
 
         if (isSADMIN && row.weights && row.weights.length > 0) {

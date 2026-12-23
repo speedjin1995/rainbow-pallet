@@ -30,7 +30,7 @@ class DeliveryOrderService extends AccountingService {
         'product_name'     => 'product_name',
         'plant_name'       => 'plant_name',
         'transaction_date' => 'transaction_date',
-        'order_weight'     => 'order_weight',
+        'total_deliver_amt' => 'SUM(nett_weight1)',
     ];
 
     // DO (Sawn Timber) tab: DataTables column => DB column
@@ -85,6 +85,8 @@ class DeliveryOrderService extends AccountingService {
 
         $data = [];
         foreach ($rows as $row) {
+            // Total delivered KG of the same group within the date range, as in the expandable row
+            $weights = $this->fetchGroupWeights($row, $post['fromDate'] ?? '', $post['toDate'] ?? '');
             $company = searchCompanyById($row['company_id'], $this->db);
             $data[] = [
                 'id'                 => $row['id'],
@@ -103,13 +105,14 @@ class DeliveryOrderService extends AccountingService {
                 'plant_name'         => $row['plant_name'],
                 'delivery_no'        => $row['delivery_no'],
                 'order_weight'       => $row['order_weight'],
+                'total_deliver_amt'  => array_sum(array_column($weights, 'nett_weight1')),
                 'supplier_weight'    => $row['supplier_weight'],
                 'tare_weight1_date'  => $row['tare_weight1_date'],
                 'created_date'       => $row['created_date'],
                 'created_by'         => $row['created_by'],
                 'modified_date'      => $row['modified_date'],
                 'modified_by'        => $row['modified_by'],
-                'issues'             => $this->getIssues($row, $post['fromDate'] ?? '', $post['toDate'] ?? ''),
+                'issues'             => $this->getIssues($row, $weights),
             ];
         }
 
@@ -695,7 +698,7 @@ class DeliveryOrderService extends AccountingService {
      * customer / item code not an active, non-manual master record of the company,
      * or a weighing in the group (within the date range) without a unit price
      */
-    private function getIssues($group, $fromDate, $toDate) {
+    private function getIssues($group, $weights) {
         $issues = [];
 
         if (empty($this->fetchAll("SELECT 1 FROM Customer WHERE customer_code = ? AND company = ? AND status = '0' AND is_manual = 'N' LIMIT 1", 'si', [$group['customer_code'], $group['company_id']]))) {
@@ -724,7 +727,6 @@ class DeliveryOrderService extends AccountingService {
             }
         }
 
-        $weights = $this->fetchGroupWeights($group, $fromDate, $toDate);
         foreach ($weights as $weight) {
             if ((float) ($weight['unit_price'] ?? 0) <= 0) {
                 $issues[] = 'price';

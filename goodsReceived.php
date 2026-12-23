@@ -809,7 +809,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
         <div class="expand-totals">
             <div class="expand-total">
                 <span class="expand-total-label"><?=$languageArray['total_received_amount_code'][$language]?></span>
-                <span class="expand-total-value">${displayWeightUom(row.total_final_weight, row.uom, row.uom_per_mt)}</span>
+                <span class="expand-total-value">${displayWeightUom(row.total_final_weight, 'KG', 1000)}</span>
             </div>`;
 
             if (isSADMIN && row.weights && row.weights.length > 0) {
