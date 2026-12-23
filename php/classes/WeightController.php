@@ -64,12 +64,12 @@ class WeightController extends BaseController {
     }
 
     /**
-     * DO No to save: a generated (preview) or blank DO No takes the next number from the company/status format,
-     * a typed DO No is kept as-is. Runs inside the save transaction so a failed save gives the number back.
+     * DO No to save: only a generated (preview) DO No takes the next number from the company/status format,
+     * a typed or blank DO No is kept as-is. Runs inside the save transaction so a failed save gives the number back.
      */
     private function resolveDeliveryNo($f) {
         $isGenerated = ($f['deliveryNoAuto'] ?? '') === '1';
-        if (!$isGenerated && !empty($f['deliveryNo'])) {
+        if (!$isGenerated) {
             return $f['deliveryNo'];
         }
         $doNo = $this->documentNumberService->allocate($f['companyId'], 'DO', $f['transactionStatus'], $f['transactionDate']);
