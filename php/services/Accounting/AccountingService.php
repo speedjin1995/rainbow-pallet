@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../BaseService.php';
 require_once __DIR__ . '/../SqlSetupService.php';
+require_once __DIR__ . '/../ItemService.php';
 require_once __DIR__ . '/../Api/ApiService.php';
 
 /**
@@ -10,6 +11,7 @@ require_once __DIR__ . '/../Api/ApiService.php';
  * A subclass defines:
  * - MODULE         its Accounting module name (permissions)
  * - GROUP_BY       how the listing groups weighings
+ * - ITEM_COLUMN    the Weight column holding its item code
  * - API_SERVICE    Api_Log service name, API_ENDPOINT the SQL Connector path
  * - API_NUMBER_KEY the document number key in the API results (e.g. do_number)
  * - EXPORT_FIELDS  the Excel export columns before the price columns
@@ -18,6 +20,8 @@ require_once __DIR__ . '/../Api/ApiService.php';
 abstract class AccountingService extends BaseService {
     const API_FAIL_MESSAGE    = 'Failed to post';
     const EXPORT_PRICE_FIELDS = ['UNITPRICE', 'Amount'];
+
+    private $itemUoms = [];
 
     /**
      * Base conditions of every query of the module: " AND ..." SQL with its types / values
@@ -127,7 +131,7 @@ abstract class AccountingService extends BaseService {
 
     /**
      * Save unit prices for selected weighings (Update Price). Recomputes sub_total/total_price
-     * from unit price x nett weight; sst is left as-is. Restricted to the same company/plant
+     * from unit price (per item UOM) x nett weight in that UOM; sst is left as-is. Restricted to the same company/plant
      * scope as the listing, excluding weighings already synced (posted to SQL Accounting) -
      * rows outside that scope are silently skipped.
      */
@@ -155,9 +159,9 @@ abstract class AccountingService extends BaseService {
                     continue;
                 }
 
-                $nettWeightMt = (float) $allowedById[$id]['nett_weight1'] / 1000;
-                $unitPriceStr = number_format($unitPrice, 2, '.', '');
-                $subTotalStr  = number_format(round($unitPrice * $nettWeightMt, 2), 2, '.', '');
+                $qty          = (float) $allowedById[$id]['nett_weight1'] / 1000 * $this->itemUom($allowedById[$id])['perMt'];
+                $unitPriceStr = SqlPayloadBuilder::priceValue($unitPrice);
+                $subTotalStr  = number_format(round((float) $unitPriceStr * $qty, 2), 2, '.', '');
 
                 $stmt->bind_param('ssssi', $unitPriceStr, $subTotalStr, $subTotalStr, $this->username, $id);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
@@ -170,6 +174,30 @@ abstract class AccountingService extends BaseService {
             $this->db->rollback();
             throw $e;
         }
+    }
+
+    /**
+     * SQL UOM of a weighing's item and how many of it make 1 MT: ['uom', 'perMt']
+     */
+    protected function itemUom($row) {
+        $companyId = intval($row['company_id']);
+        $itemCode  = trim((string) ($row[static::ITEM_COLUMN] ?? ''));
+        $key = $companyId . '|' . $itemCode;
+        if (!isset($this->itemUoms[$key])) {
+            $itemService = new ItemService($this->db, $this->username);
+            $this->itemUoms[$key] = $itemService->getSqlUom($itemCode, $companyId);
+        }
+        return $this->itemUoms[$key];
+    }
+
+    /**
+     * Post error of an item with no conversion from the weighed KG to its UOM ($uom = its getSqlUom())
+     */
+    protected function uomProblem($itemCode, $uom) {
+        if ($uom['unit'] === '') {
+            return 'item ' . $itemCode . ' has no UOM';
+        }
+        return 'item ' . $itemCode . ' has no UOM conversion from KG to ' . $uom['unit'];
     }
 
     private function toPriceValue($value) {
@@ -337,7 +365,7 @@ abstract class AccountingService extends BaseService {
         foreach ($rows as $row) {
             list($lineData, $qty, $unitPrice, $remarks) = $lineMapper($row);
             if ($includePrice) {
-                array_push($lineData, $unitPrice, $qty * (float) $unitPrice);
+                array_push($lineData, $unitPrice, round($qty * (float) $unitPrice, 2));
             }
             $lineData[] = $remarks;
 

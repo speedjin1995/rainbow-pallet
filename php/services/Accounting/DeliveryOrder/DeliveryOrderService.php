@@ -11,6 +11,7 @@ require_once __DIR__ . '/DeliveryOrderPayloadBuilder.php';
 class DeliveryOrderService extends AccountingService {
     const MODULE = 'Delivery Order';
     const GROUP_BY = ' GROUP BY company_id, plant_code, product_code, customer_code';
+    const ITEM_COLUMN = 'product_code';
 
     // SQL Connector API
     const API_SERVICE      = 'PostDeliveryOrder';
@@ -210,16 +211,17 @@ class DeliveryOrderService extends AccountingService {
         }
 
         return $this->buildExcel($rows, 'DO-data_' . date('Y-m-d') . '.xls', function ($row) {
-            $qty       = (float) $row['nett_weight1'] / 1000;
+            $uom       = $this->itemUom($row);
+            $qty       = round((float) $row['nett_weight1'] / 1000 * $uom['perMt'], 6);
             $plantCode = $row['plant_code'];
-            $line = ['', $row['transaction_id'], DeliveryOrderPayloadBuilder::formatDocDate($row['transaction_date']), $row['lorry_plate_no1'], $row['customer_code'], $row['customer_name'], $row['product_code'], $row['product_name'], $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'MT', $plantCode, $plantCode];
+            $line = ['', $row['transaction_id'], DeliveryOrderPayloadBuilder::formatDocDate($row['transaction_date']), $row['lorry_plate_no1'], $row['customer_code'], $row['customer_name'], $row['product_code'], $row['product_name'], $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, $uom['uom'], $plantCode, $plantCode];
             return [$line, $qty, $row['unit_price'] ?? 0, $row['remarks']];
         });
     }
 
     /**
      * DO (Sawn Timber) tab-separated Excel export - same columns as export(), one line per sawn timber detail
-     * (DESCRIPTION = its L x W x H, QTY = its pieces, UOM = PCS)
+     * with the DESCRIPTION, QTY and UOM posted to SQL (see DeliveryOrderPayloadBuilder::fromSawnTimber)
      * isMulti = 'Y' exports the selected sawn timber records, otherwise every record matching the filters
      */
     public function exportSawnTimber($get) {
@@ -234,12 +236,12 @@ class DeliveryOrderService extends AccountingService {
         }
 
         $rows = $this->fetchAll(
-            "SELECT h.record_date, h.remarks, w.transaction_id, w.transaction_date, w.lorry_plate_no1,
+            "SELECT h.company_id, h.record_date, h.remarks, w.transaction_id, w.transaction_date, w.lorry_plate_no1,
                 COALESCE(NULLIF(w.customer_code, ''), w.supplier_code) AS party_code,
                 COALESCE(NULLIF(w.customer_name, ''), w.supplier_name) AS party_name,
                 w.product_code, w.product_name, w.destination, w.transporter_code, w.delivery_no, w.unit_price,
                 COALESCE(w.plant_code, p.plant_code) AS plant_code,
-                d.thick, d.width, d.length, d.pieces
+                d.lot, d.species, d.thick, d.width, d.length, d.pieces, d.tons
                 FROM Sawn_Timber_Header h
                 JOIN Sawn_Timber_Detail d ON d.header_id = h.id
                 LEFT JOIN Weight w ON h.weight_id = w.id
@@ -250,12 +252,11 @@ class DeliveryOrderService extends AccountingService {
         );
 
         return $this->buildExcel($rows, 'DO-sawn-timber-data_' . date('Y-m-d') . '.xls', function ($row) {
-            $qty       = (float) $row['pieces'];
+            $uom       = $this->itemUom($row);
+            $qty       = round((float) $row['tons'] * $uom['perMt'], 4);
             $plantCode = $row['plant_code'];
             $docDate   = DeliveryOrderPayloadBuilder::formatDocDate($row['transaction_date'] ?: $row['record_date']);
-            // Item size as L x W x H (H = thickness), without trailing zeros
-            $size      = ((float) $row['length']) . ' x ' . ((float) $row['width']) . ' x ' . ((float) $row['thick']);
-            $line = ['', $row['transaction_id'], $docDate, $row['lorry_plate_no1'], $row['party_code'], $row['party_name'], $row['product_code'], $size, $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, 'PCS', $plantCode, $plantCode];
+            $line = ['', $row['transaction_id'], $docDate, $row['lorry_plate_no1'], $row['party_code'], $row['party_name'], $row['product_code'], $this->payloadBuilder->sawnTimberDescription($row), $row['destination'], $row['transporter_code'], '', '', $row['delivery_no'], $qty, $uom['uom'], $plantCode, $plantCode];
             return [$line, $qty, $row['unit_price'] ?? 0, $row['remarks']];
         });
     }
@@ -350,7 +351,7 @@ class DeliveryOrderService extends AccountingService {
     /**
      * Check every row before anything is sent, so one bad row blocks the whole post and every problem is listed.
      * Adds to each row: qty_mt, sql_uom, uom_per_mt (item UOM units in 1 MT) and project_code ('----' when none).
-     * $qtyColumn * $toMt = the row's quantity in MT (unit_price is per MT).
+     * $qtyColumn * $toMt = the row's quantity in MT.
      */
     private function prepareForPost($rows, $qtyColumn, $toMt) {
         $items     = [];
@@ -363,7 +364,7 @@ class DeliveryOrderService extends AccountingService {
             $companyId = intval($row['company_id']);
             $problems  = [];
             $rows[$i]['sql_uom']    = SqlPayloadBuilder::UOM;
-            $rows[$i]['uom_per_mt'] = 1;
+            $rows[$i]['uom_per_mt'] = 1000;
 
             $customerCode = trim((string) ($row['customer_code'] ?? ''));
             if ($customerCode === '') {
@@ -407,6 +408,9 @@ class DeliveryOrderService extends AccountingService {
                         $problems[] = 'item ' . $productCode . ' has no category';
                     } else if ($item['post_to_sql'] !== 'Y') {
                         $problems[] = 'Post to SQL is off for category ' . $item['category_name'];
+                    }
+                    if (!$item['uom']['convertible']) {
+                        $problems[] = $this->uomProblem($productCode, $item['uom']);
                     }
                     $rows[$i]['sql_uom']    = $item['uom']['uom'];
                     $rows[$i]['uom_per_mt'] = $item['uom']['perMt'];
@@ -473,7 +477,7 @@ class DeliveryOrderService extends AccountingService {
     /**
      * Sawn timber weighings can't go through Update Price (the DO (Sales) tab leaves them out),
      * so a weighing without a unit price takes the suggested price (customer price, else the
-     * item's Selling Price) and it's saved to the weighing. No price at all blocks the post.
+     * item's Selling Price, both per item UOM) and it's saved to the weighing. No price at all blocks the post.
      */
     private function applySawnTimberPrices($rows) {
         $itemService = new ItemService($this->db, $this->username);
@@ -482,13 +486,12 @@ class DeliveryOrderService extends AccountingService {
         $missing = [];
         foreach ($rows as $row) {
             $weightId = intval($row['weight_id']);
-            // Rounded like the posted QTY, so the saved total matches the posted line amounts
-            $tons[$weightId][] = round((float) $row['tons'], 4);
+            $tons[$weightId][] = (float) $row['tons'];
             if (isset($prices[$weightId])) {
                 continue;
             }
 
-            $prices[$weightId] = ['unitPrice' => (float) ($row['unit_price'] ?? 0), 'suggested' => false];
+            $prices[$weightId] = ['unitPrice' => (float) ($row['unit_price'] ?? 0), 'suggested' => false, 'perMt' => 1];
             if ($prices[$weightId]['unitPrice'] > 0) {
                 continue;
             }
@@ -498,7 +501,7 @@ class DeliveryOrderService extends AccountingService {
             if ($suggested <= 0) {
                 $missing[$weightId] = $row['transaction_id'];
             }
-            $prices[$weightId] = ['unitPrice' => $suggested, 'suggested' => true];
+            $prices[$weightId] = ['unitPrice' => $suggested, 'suggested' => true, 'perMt' => $this->itemUom($row)['perMt']];
         }
 
         if (!empty($missing)) {
@@ -515,10 +518,11 @@ class DeliveryOrderService extends AccountingService {
                 if (!$price['suggested']) {
                     continue;
                 }
-                $unitPriceStr = number_format($price['unitPrice'], 2, '.', '');
+                $unitPriceStr = SqlPayloadBuilder::priceValue($price['unitPrice']);
                 $subTotal = 0;
                 foreach ($tons[$weightId] as $lineTons) {
-                    $subTotal += round($lineTons * $price['unitPrice'], 2);
+                    // Quantity rounded like the posted QTY, so the saved total matches the posted line amounts
+                    $subTotal += round(round($lineTons * $price['perMt'], 4) * $price['unitPrice'], 2);
                 }
                 $subTotalStr  = number_format($subTotal, 2, '.', '');
                 $stmt->bind_param('ssssi', $unitPriceStr, $subTotalStr, $subTotalStr, $this->username, $weightId);
@@ -714,6 +718,9 @@ class DeliveryOrderService extends AccountingService {
                 $issues[] = 'category';
             } else if ($item[0]['post_to_sql'] !== 'Y') {
                 $issues[] = 'post_to_sql';
+            }
+            if (!$this->itemUom($group)['convertible']) {
+                $issues[] = 'uom';
             }
         }
 

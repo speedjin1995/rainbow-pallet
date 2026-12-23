@@ -1311,7 +1311,7 @@
 
     // Price = unit price x weight, plus 8% SST
     function updatePrices(setUnitPrice) {
-        var price = inModal('#unitPrice').val() ? parseFloat(inModal('#unitPrice').val()).toFixed(2) : 0.00;
+        var price = inModal('#unitPrice').val() || '0.00'; // not rounded: a price per KG can have more than 2 decimals
         var weight = inModal('#currentWeight').text() ? parseFloat(inModal('#currentWeight').text()) : 0;
         var subTotalPrice = price * weight;
         var sstPrice = subTotalPrice * 0.08;

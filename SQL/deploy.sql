@@ -5097,3 +5097,4 @@ $$
 DELIMITER ;
 
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'category_code_code', 'Category Code', '类别代码', 'Kod Kategori', 'श्रेणी कोड' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'category_code_code');
+INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'no_uom_conversion_code', 'No UOM conversion', '没有单位换算', 'Tiada penukaran UOM', 'UOM रूपान्तरण छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'no_uom_conversion_code');

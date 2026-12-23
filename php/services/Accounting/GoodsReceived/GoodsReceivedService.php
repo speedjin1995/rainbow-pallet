@@ -11,6 +11,7 @@ require_once __DIR__ . '/GoodsReceivedPayloadBuilder.php';
 class GoodsReceivedService extends AccountingService {
     const MODULE = 'Goods Received';
     const GROUP_BY = ' GROUP BY company_id, plant_code, raw_mat_code, supplier_code';
+    const ITEM_COLUMN = 'raw_mat_code';
 
     // SQL Connector API
     const API_SERVICE    = 'PostGoodReceived';
@@ -151,10 +152,11 @@ class GoodsReceivedService extends AccountingService {
         }
 
         return $this->buildExcel($rows, 'GR-data_' . date('Y-m-d') . '.xls', function ($row) {
-            $qty       = (float) $row['nett_weight1'] / 1000;
-            $var       = (float) $row['weight_different'] / 1000;
+            $uom       = $this->itemUom($row);
+            $qty       = round((float) $row['nett_weight1'] / 1000 * $uom['perMt'], 6);
+            $var       = round((float) $row['weight_different'] / 1000 * $uom['perMt'], 6);
             $plantCode = $row['plant_code'];
-            $line = ['', $row['destination'], GoodsReceivedPayloadBuilder::formatDocDate($row['transaction_date']), $row['lorry_plate_no1'], $row['supplier_code'], $row['supplier_name'], $row['raw_mat_code'], $row['raw_mat_name'], $row['transaction_id'], $row['transporter_code'], '', $row['purchase_order'], $row['delivery_no'], $qty, $qty, $var, 'MT', $plantCode, $plantCode];
+            $line = ['', $row['destination'], GoodsReceivedPayloadBuilder::formatDocDate($row['transaction_date']), $row['lorry_plate_no1'], $row['supplier_code'], $row['supplier_name'], $row['raw_mat_code'], $row['raw_mat_name'], $row['transaction_id'], $row['transporter_code'], '', $row['purchase_order'], $row['delivery_no'], $qty, $qty, $var, $uom['uom'], $plantCode, $plantCode];
             return [$line, $qty, $row['unit_price'] ?? 0, $row['remarks']];
         });
     }
@@ -220,7 +222,7 @@ class GoodsReceivedService extends AccountingService {
             $companyId = intval($row['company_id']);
             $problems  = [];
             $rows[$i]['sql_uom']    = SqlPayloadBuilder::UOM;
-            $rows[$i]['uom_per_mt'] = 1;
+            $rows[$i]['uom_per_mt'] = 1000;
 
             $supplierCode = trim((string) ($row['supplier_code'] ?? ''));
             if ($supplierCode === '') {
@@ -264,6 +266,9 @@ class GoodsReceivedService extends AccountingService {
                         $problems[] = 'item ' . $itemCode . ' has no category';
                     } else if ($item['post_to_sql'] !== 'Y') {
                         $problems[] = 'Post to SQL is off for category ' . $item['category_name'];
+                    }
+                    if (!$item['uom']['convertible']) {
+                        $problems[] = $this->uomProblem($itemCode, $item['uom']);
                     }
                     $rows[$i]['sql_uom']    = $item['uom']['uom'];
                     $rows[$i]['uom_per_mt'] = $item['uom']['perMt'];
@@ -442,6 +447,9 @@ class GoodsReceivedService extends AccountingService {
                 $issues[] = 'category';
             } else if ($item[0]['post_to_sql'] !== 'Y') {
                 $issues[] = 'post_to_sql';
+            }
+            if (!$this->itemUom($group)['convertible']) {
+                $issues[] = 'uom';
             }
         }
         if ($missingPrice) {

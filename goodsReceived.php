@@ -370,6 +370,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
         price: <?= json_encode($languageArray['need_unit_price_code'][$language] ?? 'Need unit price and total price') ?>,
         category: <?= json_encode($languageArray['item_no_category_code'][$language] ?? 'Item has no category') ?>,
         post_to_sql: <?= json_encode($languageArray['category_post_to_sql_off_code'][$language] ?? 'Post to SQL is off for category') ?>,
+        uom: <?= json_encode($languageArray['no_uom_conversion_code'][$language] ?? 'No UOM conversion') ?>,
         qty: <?= json_encode($languageArray['quantity_zero_code'][$language] ?? 'Quantity is 0') ?>,
         project: <?= json_encode($languageArray['project_not_found_code'][$language] ?? 'Project not found') ?>
     };
@@ -815,11 +816,11 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                 returnString += `
                     <div class="expand-total">
                         <span class="expand-total-label"><?=$languageArray['unit_price_code'][$language]?></span>
-                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayPricePerUom(row.weights[0].unit_price, row.uom_per_mt)}</span>
+                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayPricePerUom(row.weights[0].unit_price)}</span>
                     </div>
                     <div class="expand-total">
                         <span class="expand-total-label"><?=$languageArray['total_price_code'][$language]?></span>
-                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.total_final_weight)/1000), 2)}</span>
+                        <span class="expand-total-value"><span class="expand-total-unit">RM</span>${displayNumber(parseFloat(row.weights[0].unit_price) * (parseFloat(row.total_final_weight)/1000) * (row.uom_per_mt || 1), 2)}</span>
                     </div>
                 `;
             }
@@ -876,8 +877,8 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                             if (editMode) {
                                 var existingPrice = parseFloat(weights[i].unit_price);
                                 var hasPrice = !isNaN(existingPrice) && existingPrice > 0;
-                                var startValue = hasPrice ? displayPricePerUom(existingPrice, row.uom_per_mt) : '';
-                                var startTotal = hasPrice ? displayNumber(existingPrice * (parseFloat(weights[i].nett_weight1) / 1000), 2) : '-';
+                                var startValue = hasPrice ? displayPricePerUom(existingPrice) : '';
+                                var startTotal = hasPrice ? displayNumber(existingPrice * (parseFloat(weights[i].nett_weight1) / 1000) * (row.uom_per_mt || 1), 2) : '-';
                                 var isSynced = weights[i].synced === 'Y';
                                 if (isSynced) {
                                     returnString += `
@@ -898,8 +899,8 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                                 var unitPrice = parseFloat(weights[i].unit_price);
                                 var hasUnitPrice = !isNaN(unitPrice) && unitPrice > 0;
                                 returnString += `
-                                    <td class="text-end">${hasUnitPrice ? displayPricePerUom(unitPrice, row.uom_per_mt) : '-'}</td>
-                                    <td class="text-end">${hasUnitPrice ? displayNumber(unitPrice * (parseFloat(weights[i].nett_weight1) / 1000), 2) : '-'}</td>
+                                    <td class="text-end">${hasUnitPrice ? displayPricePerUom(unitPrice) : '-'}</td>
+                                    <td class="text-end">${hasUnitPrice ? displayNumber(unitPrice * (parseFloat(weights[i].nett_weight1) / 1000) * (row.uom_per_mt || 1), 2) : '-'}</td>
                                 `;
                             }
                             if (canEditWeight || canPrintWeight) {
@@ -1020,12 +1021,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                     return; // already has a value (existing price or typed by the user) - don't override
                 }
                 if (suggestion && suggestion.unitPrice !== null && suggestion.unitPrice !== undefined) {
-                    // Item / party prices are per the item's UOM; an existing weighing price is per MT
-                    if (suggestion.source === 'existing') {
-                        $input.val(displayPricePerUom(suggestion.unitPrice, $input.data('per-mt')));
-                    } else {
-                        $input.val(displayPricePerUom(suggestion.unitPrice, 1));
-                    }
+                    $input.val(displayPricePerUom(suggestion.unitPrice));
                     updatePriceRowTotal(id);
                 }
             });
@@ -1051,9 +1047,7 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
             if (isNaN(unitPrice) || unitPrice < 0) {
                 return;
             }
-            // Typed per item UOM, saved per MT
-            var perMt = parseFloat($input.data('per-mt')) || 1;
-            prices.push({ id: w.id, unitPrice: Math.round(unitPrice * perMt * 100) / 100 });
+            prices.push({ id: w.id, unitPrice: unitPrice });
         });
 
         if (!prices.length) {
@@ -1145,11 +1139,11 @@ $canIncludePrice = hasModulePermission('Accounting', 'Goods Received', ['include
                         <td>${displayValue(w.lorry_plate_no1)}</td>
                         <td>${displayValue(w.transporter)}</td>
                         <td>${displayValue(w.destination)}</td>
-                        <td>${displayWeightMT(w.gross_weight1, 2)}</td>
+                        <td>${displayWeightUom(w.gross_weight1, obj.message.uom, obj.message.uom_per_mt)}</td>
                         <td>${displayValue(w.gross_weight1_date)}</td>
-                        <td>${displayWeightMT(w.tare_weight1, 2)}</td>
+                        <td>${displayWeightUom(w.tare_weight1, obj.message.uom, obj.message.uom_per_mt)}</td>
                         <td>${displayValue(w.tare_weight1_date)}</td>
-                        <td>${displayWeightMT(w.nett_weight1, 2)}</td>
+                        <td>${displayWeightUom(w.nett_weight1, obj.message.uom, obj.message.uom_per_mt)}</td>
                     </tr>
                 `;
             }

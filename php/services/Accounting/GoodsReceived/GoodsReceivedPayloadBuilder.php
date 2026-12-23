@@ -10,7 +10,7 @@ class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
     /**
      * Weighings as GRs: one item per weighing, QTY = nett weight in the item's UOM
      * Rows come from GoodsReceivedService::prepareForPost (qty_mt, sql_uom, uom_per_mt, project_code).
-     * unit_price is per MT: QTY and UNITPRICE are both converted to the item's UOM, so AMOUNT stays the same.
+     * unit_price is already per item UOM; only the quantity is converted from MT.
      */
     public function fromWeighings($rows) {
         $missingPo = [];
@@ -25,8 +25,7 @@ class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
 
         $orders = [];
         foreach ($rows as $row) {
-            $qtyMt     = round((float) $row['qty_mt'], 2);
-            $uomPerMt  = $row['uom_per_mt'];
+            $qty       = round((float) $row['qty_mt'] * $row['uom_per_mt'], 2);
             $unitPrice = (float) ($row['unit_price'] ?? 0);
             $plantCode = $row['plant_code'];
             $poNumber  = trim($row['purchase_order']);
@@ -45,12 +44,12 @@ class GoodsReceivedPayloadBuilder extends SqlPayloadBuilder {
                 'DOCREF1'      => '',
                 'DOCNOEX'      => $poNumber,
                 'REMARK1'      => $row['delivery_no'],
-                'QTY'          => round($qtyMt * $uomPerMt, 2),
+                'QTY'          => $qty,
                 'UOM'          => $row['sql_uom'],
                 'PROJECT'      => $row['project_code'],
                 'LOCATION'     => $plantCode,
-                'UNITPRICE'    => round($unitPrice / $uomPerMt, 8),
-                'AMOUNT'       => round($qtyMt * $unitPrice, 2),
+                'UNITPRICE'    => $unitPrice,
+                'AMOUNT'       => round($qty * $unitPrice, 2),
             ];
         }
         return array_values($orders);
