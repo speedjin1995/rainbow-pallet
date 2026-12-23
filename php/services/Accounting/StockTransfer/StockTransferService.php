@@ -73,7 +73,10 @@ class StockTransferService extends AccountingService {
             $issues   = [];
             foreach ($this->fetchGroupWeights($row, $post['fromDate'] ?? '', $post['toDate'] ?? '') as $weight) {
                 $totalQty += $this->qtyKg($weight);
-                $issues   += $this->getProblems($weight);
+                // Already in SQL, so nothing left to block
+                if ($weight['synced'] !== 'Y') {
+                    $issues += $this->getProblems($weight);
+                }
             }
 
             $company = searchCompanyById($row['company_id'], $this->db);
@@ -237,7 +240,7 @@ class StockTransferService extends AccountingService {
         $to   = (string) ($row['port_location'] ?? '');
         foreach (['from' => $from, 'to' => $to] as $side => $code) {
             if ($code === '') {
-                $problems[$side . '_location'] = 'no ' . $side . ' location';
+                $problems['no_' . $side . '_location'] = 'no ' . $side . ' location';
             } else if (!in_array($code, $this->sqlLocationCodes($companyId), true)) {
                 $problems[$side . '_location'] = $side . ' location ' . $code . ' not in SQL';
             }

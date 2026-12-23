@@ -353,6 +353,8 @@ if ($canEditWeight || $canPrintWeight) {
         post_to_sql: <?= json_encode($languageArray['category_post_to_sql_off_code'][$language] ?? 'Post to SQL is off for category') ?>,
         uom: <?= json_encode($languageArray['no_uom_conversion_code'][$language] ?? 'No UOM conversion') ?>,
         qty: <?= json_encode($languageArray['quantity_zero_code'][$language] ?? 'Quantity is 0') ?>,
+        no_from_location: <?= json_encode($languageArray['no_from_location_code'][$language] ?? 'No From location') ?>,
+        no_to_location: <?= json_encode($languageArray['no_to_location_code'][$language] ?? 'No To location') ?>,
         from_location: <?= json_encode($languageArray['from_location_not_match_code'][$language] ?? 'From location not in SQL') ?>,
         to_location: <?= json_encode($languageArray['to_location_not_match_code'][$language] ?? 'To location not in SQL') ?>,
         same_location: <?= json_encode($languageArray['same_location_code'][$language] ?? 'From and To location are the same') ?>
@@ -772,10 +774,8 @@ if ($canEditWeight || $canPrintWeight) {
 
             var rows = '';
             $.each(detail.weights, function (i, weight) {
-                // Posted weighings can't be posted again
-                if (weight.synced !== 'Y') {
-                    rows += '<tr><td><input type="checkbox" class="st-checkbox" value="' + weight.id + '"></td>' + weighingCells(weight, detail) + '</tr>';
-                }
+                // Posted weighings are listed too, as in Delivery Order / Goods Received; the server skips them
+                rows += '<tr><td><input type="checkbox" class="st-checkbox" value="' + weight.id + '"></td>' + weighingCells(weight, detail) + '</tr>';
             });
 
             $('#stForm').html(`
