@@ -1063,7 +1063,7 @@ class ReportService extends BaseService {
 
         $select = $config['select'] ?? '*';
         $where  = isset($config['where']) ? " AND {$config['where']}" : '';
-        $rows = $this->fetchAll("SELECT {$select} FROM {$config['from']} WHERE 1=1{$where}" . $f['sql'], $f['types'], $f['values']);
+        $rows = $this->fetchAll("SELECT {$select} FROM {$config['from']} WHERE 1=1{$where}" . $f['sql'] . " ORDER BY {$prefix}id DESC", $f['types'], $f['values']);
 
         $data = [];
         foreach ($rows as $row) {

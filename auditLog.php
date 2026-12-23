@@ -636,6 +636,7 @@ $(function () {
                 table = $("#dataTable").DataTable({
                     data: response.dataTable,
                     columns: columns,
+                    order: [[response.columnNames.indexOf('Event Date'), 'desc']],
                     responsive: true,
                     autoWidth: false,
                     processing: true,
@@ -795,7 +796,8 @@ function format (row) {
             <p><strong><?=$languageArray['ref_no_code'][$language]?>:</strong> ${row.port_ref_no || ''}</p>
         </div>
         <div class="col-6">
-            <p><strong><?=$languageArray['location_code'][$language]?>:</strong> ${row.port_location || ''}</p>
+            <p><strong><?=$languageArray['from_location_code'][$language] ?? 'From Location'?>:</strong> ${row.port_from_location_name || ''}</p>
+            <p><strong><?=$languageArray['to_location_code'][$language] ?? 'To Location'?>:</strong> ${row.port_location_name || ''}</p>
         </div>
     </div>` : ''}
     `;
