@@ -34,7 +34,7 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
 
     /**
      * Add one DO holding this one item. A DO needs a DO number.
-     * unit_price is per MT: QTY and UNITPRICE are both converted to the item's UOM, so AMOUNT stays the same.
+     * unit_price is already per item UOM; only the quantity is converted from MT.
      */
     private function addItem(&$orders, $row, $description, $qtyDecimals, $docDate) {
         $doNumber = trim((string) ($row['delivery_no'] ?? ''));
@@ -44,8 +44,7 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
 
         $plantCode = $row['plant_code'];
         $unitPrice = (float) ($row['unit_price'] ?? 0);
-        $qtyMt     = round((float) $row['qty_mt'], $qtyDecimals);
-        $uomPerMt  = $row['uom_per_mt'];
+        $qty       = round((float) $row['qty_mt'] * $row['uom_per_mt'], $qtyDecimals);
         $orders[] = ['DO_NUMBER' => $doNumber, 'items' => [[
             'DOCREF2'      => $row['transaction_id'],
             'DOCDATE'      => self::formatDocDate($docDate),
@@ -59,12 +58,12 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
             'DOCREF1'      => '',
             'DOCNOEX'      => trim((string) ($row['purchase_order'] ?? '')),
             'REMARK1'      => $doNumber,
-            'QTY'          => round($qtyMt * $uomPerMt, $qtyDecimals),
+            'QTY'          => $qty,
             'UOM'          => $row['sql_uom'],
             'PROJECT'      => $row['project_code'],
             'LOCATION'     => $plantCode,
-            'UNITPRICE'    => round($unitPrice / $uomPerMt, 8),
-            'AMOUNT'       => round($qtyMt * $unitPrice, 2),
+            'UNITPRICE'    => $unitPrice,
+            'AMOUNT'       => round($qty * $unitPrice, 2),
         ]]];
     }
 
@@ -72,7 +71,7 @@ class DeliveryOrderPayloadBuilder extends SqlPayloadBuilder {
      * "lot, species (L X W X H X nPCS)", H = thickness, sizes without trailing zeros,
      * empty lot / species left out - e.g. "A123, ST01 (5 X 2 X 1 X 1PCS)"
      */
-    private function sawnTimberDescription($row) {
+    public function sawnTimberDescription($row) {
         $size  = ((float) $row['length']) . ' X ' . ((float) $row['width']) . ' X ' . ((float) $row['thick']) . ' X ' . intval($row['pieces']) . 'PCS';
         $names = array_filter([trim((string) $row['lot']), trim((string) $row['species'])], 'strlen');
         return trim(implode(', ', $names) . ' (' . $size . ')');
