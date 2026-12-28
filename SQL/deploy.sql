@@ -5252,3 +5252,9 @@ INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELE
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'no_from_location_code', 'No From location', '没有来源地点', 'Tiada lokasi asal', 'स्रोत स्थान छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'no_from_location_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'no_to_location_code', 'No To location', '没有目标地点', 'Tiada lokasi destinasi', 'गन्तव्य स्थान छैन' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'no_to_location_code');
 INSERT INTO `message_resource` (`message_key_code`, `en`, `zh`, `my`, `ne`) SELECT 'no_sql_locations_code', 'No locations from SQL yet. Pull From SQL in Locations first.', '还没有SQL地点。请先在位置页面从SQL拉取。', 'Tiada lokasi dari SQL. Sila Tarik Dari SQL di Lokasi dahulu.', 'SQL बाट कुनै स्थान छैन। पहिले स्थान पृष्ठमा SQL बाट तान्नुहोस्।' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `message_resource` WHERE `message_key_code` = 'no_sql_locations_code');
+
+-- 28/12/2026 --
+ALTER TABLE `Weight_Log` CHANGE `product_name` `product_name` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+ALTER TABLE `Weight_Container_Log` CHANGE `product_name` `product_name` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+ALTER TABLE `Weight` CHANGE `product_name` `product_name` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
+ALTER TABLE `Weight_Container` CHANGE `product_name` `product_name` VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL;
