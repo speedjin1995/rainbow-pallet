@@ -501,6 +501,21 @@ class WeightService extends BaseService {
         return $rows;
     }
 
+    // Transaction ids of the given records that are already posted to SQL
+    // $isContainer 'Y' = records live in Weight_Container, otherwise Weight
+    public function getPostedIds($ids, $isContainer) {
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (empty($ids)) return [];
+        $table = ($isContainer === 'Y') ? 'Weight_Container' : 'Weight';
+        $stmt = $this->db->prepare("SELECT transaction_id FROM {$table} WHERE synced='Y' AND id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+        if (!$stmt) throw new Exception($this->db->error);
+        $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
+        if (!$stmt->execute()) throw new Exception($stmt->error);
+        $postedIds = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'transaction_id');
+        $stmt->close();
+        return $postedIds;
+    }
+
     public function deleteWeight($id, $cancelReason, $isEmptyContainer, $isMulti, $containerId) {
         if ($isMulti === 'Y') {
             if ($isEmptyContainer === 'Y') {

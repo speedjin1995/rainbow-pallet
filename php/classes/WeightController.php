@@ -219,6 +219,19 @@ class WeightController extends BaseController {
         $id               = $_POST['id'] ?? null;
         $containerId      = $_POST['containerId'] ?? null;
         if ($cancelReason === null) $this->failed('Please fill in all the fields');
+
+        // One posted weighing blocks the whole batch
+        try {
+            $postedIds = $this->service->getPostedIds(explode(',', (string)$id), $isEmptyContainer);
+            if ($isMulti === 'Y' && $isEmptyContainer !== 'Y') {
+                $postedIds = array_merge($postedIds, $this->service->getPostedIds(explode(',', (string)$containerId), 'Y'));
+            }
+        } catch (Exception $e) {
+            error_log('Cancel weighing posted check: ' . $e->getMessage());
+            $this->failed('Something went wrong');
+        }
+        if (!empty($postedIds)) $this->failed('This weighing is already posted to SQL: ' . implode(', ', $postedIds));
+
         try {
             $this->service->deleteWeight($id, $cancelReason, $isEmptyContainer, $isMulti, $containerId);
             $this->success('Deleted');
@@ -251,6 +264,16 @@ class WeightController extends BaseController {
             // New weighings need create, existing ones need edit, on the transaction status's Weighing module
             $statusModule = $f['transactionStatus'] === 'Misc' ? 'Miscellaneous' : $f['transactionStatus'];
             if (!hasModulePermission('Weighing', $statusModule, $isUpdate ? ['edit'] : ['create'])) $this->failed('Unauthorized');
+
+            if ($isUpdate) {
+                try {
+                    $postedIds = $this->service->getPostedIds([$f['weightId']], $f['weightType'] === 'Empty Container' ? 'Y' : 'N');
+                } catch (Exception $e) {
+                    error_log('Edit weighing posted check: ' . $e->getMessage());
+                    $this->failed('Something went wrong');
+                }
+                if (!empty($postedIds)) $this->failed('This weighing is already posted to SQL');
+            }
 
             $missingField = null;
             if ($f['transactionStatus'] === 'Purchase' && empty($f['purchaseOrder'])) {

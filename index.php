@@ -444,6 +444,8 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
 
                                     <?php include 'components/trxPortModal/modal.php'; ?>
 
+                                    <?php include 'components/errorModal/modal.php'; ?>
+
                                     <div class="modal fade" id="cancelModal">
                                         <div class="modal-dialog modal-lg">
                                             <div class="modal-content">
@@ -628,6 +630,8 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
     <?php include 'components/customerSideInfoModal/script.php'; ?>
     <!-- Transfer to port info modal component -->
     <?php include 'components/trxPortModal/script.php'; ?>
+    <!-- Error modal component -->
+    <?php include 'components/errorModal/script.php'; ?>
 
     <script type="text/javascript">
     var table = null;
@@ -799,6 +803,9 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
             var id = row.data().id;
             var weightType = row.data().weight_type;
 
+            // Posted to SQL: no edit, same as the hidden Edit button
+            if (row.data().synced == 'Y') return;
+
             // run edit function
             if (weightType == 'Empty Container'){
                 editWeight(id, 'Y');
@@ -824,13 +831,11 @@ foreach (['Sales', 'Purchase', 'Local', 'Port', 'Miscellaneous', 'Production'] a
                     }
                     else if(obj.status === 'failed'){
                         $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showErrorModal(obj.message);
                     }
                     else{
                         $('#spinnerLoading').hide();
-                        $("#failBtn").attr('data-toast-text', obj.message );
-                        $("#failBtn").click();
+                        showErrorModal(obj.message);
                     }
                 });
             }
