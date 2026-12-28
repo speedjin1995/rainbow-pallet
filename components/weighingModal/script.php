@@ -593,19 +593,9 @@
         inModal('#supplierName').val(record.supplier_name).select2('destroy').select2();
         inModal('#supplierCode').val(record.supplier_code);
         inModal('#rawMaterialCode').val(record.raw_mat_code);
-        inModal('#rawMaterialName').val(record.raw_mat_name).trigger('change');
-        inModal('#productName').val(record.product_name).trigger('change');
+        restoreItemSelection('rawMaterial', record.raw_mat_code, record.raw_mat_name, record.is_manual_raw_material);
+        restoreItemSelection('product', record.product_code, record.product_name, record.is_manual_product);
         inModal('#productCode').val(record.product_code);
-
-        if (record.is_manual_product == 'Y'){
-            inModal('#productNameTxt').val(record.product_name);
-        }
-        setManualDisplay('product', record.is_manual_product == 'Y');
-
-        if (record.is_manual_raw_material == 'Y'){
-            inModal('#rawMaterialNameTxt').val(record.raw_mat_name);
-        }
-        setManualDisplay('rawMaterial', record.is_manual_raw_material == 'Y');
 
         inModal('#supplierWeight').val(record.supplier_weight);
         inModal('#orderWeight').val(record.order_weight);
@@ -744,7 +734,7 @@
 
     function selectOptionByCode(selector, code) {
         if (code === undefined || code === null || code === '') {
-            return;
+            return false;
         }
 
         var option = inModal(selector + ' option').filter(function() {
@@ -752,8 +742,23 @@
         }).first();
 
         if (option.length > 0) {
-            inModal(selector).val(option.val()).trigger('change');
+            option.prop('selected', true);
+            inModal(selector).trigger('change');
+            return true;
         }
+        return false;
+    }
+
+    function restoreItemSelection(entryKey, code, name, manualFlag) {
+        var entry = MANUAL_ENTRIES[entryKey];
+        var matched = selectOptionByCode(entry.select, code);
+        if (!matched) {
+            var select = inModal(entry.select).val(code ? null : name).trigger('change');
+            matched = !code && !!name && name !== '-' && select.val() === name;
+        }
+        var isManual = manualFlag === 'Y' && !matched;
+        inModal(entry.text).val(isManual ? name : '');
+        setManualDisplay(entryKey, isManual);
     }
 
     function showWeightModal() {
@@ -1176,21 +1181,11 @@
 
         if (record.transaction_status == 'Purchase' || record.transaction_status == 'Local'){
             inModal('#supplierName').val(record.supplier_name).trigger('change');
-            inModal('#rawMaterialName').val(record.raw_mat_name).trigger('change');
-
-            if (record.is_manual_raw_material == 'Y'){
-                inModal('#rawMaterialNameTxt').val(record.raw_mat_name);
-            }
-            setManualDisplay('rawMaterial', record.is_manual_raw_material == 'Y');
+            restoreItemSelection('rawMaterial', record.raw_mat_code, record.raw_mat_name, record.is_manual_raw_material);
         }
         else {
             inModal('#customerName').val(record.customer_name).trigger('change');
-            inModal('#productName').val(record.product_name).trigger('change');
-
-            if (record.is_manual_product == 'Y'){
-                inModal('#productNameTxt').val(record.product_name);
-            }
-            setManualDisplay('product', record.is_manual_product == 'Y');
+            restoreItemSelection('product', record.product_code, record.product_name, record.is_manual_product);
         }
 
         inModal('#plant').val(record.plant_name).trigger('change');
