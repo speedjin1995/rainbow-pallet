@@ -501,40 +501,43 @@ class WeightService extends BaseService {
         return $rows;
     }
 
-    // Transaction ids of the given records that are already posted to SQL
+    // Company, status and posted flag of the given records, to check them before an edit or cancel
     // $isContainer 'Y' = records live in Weight_Container, otherwise Weight
-    public function getPostedIds($ids, $isContainer) {
+    public function getWeightStates($ids, $isContainer) {
         $ids = array_values(array_filter(array_map('intval', $ids)));
         if (empty($ids)) return [];
         $table = ($isContainer === 'Y') ? 'Weight_Container' : 'Weight';
-        $stmt = $this->db->prepare("SELECT transaction_id FROM {$table} WHERE synced='Y' AND id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+        $stmt = $this->db->prepare("SELECT id, company_id, transaction_id, transaction_status, synced FROM {$table} WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
         if (!$stmt) throw new Exception($this->db->error);
         $stmt->bind_param(str_repeat('i', count($ids)), ...$ids);
         if (!$stmt->execute()) throw new Exception($stmt->error);
-        $postedIds = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'transaction_id');
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
-        return $postedIds;
+        return $rows;
     }
 
     public function deleteWeight($id, $cancelReason, $isEmptyContainer, $isMulti, $containerId) {
         if ($isMulti === 'Y') {
+            // The ids go straight into the IN () lists below
+            $id = implode(',', array_map('intval', explode(',', (string)$id)));
+            $containerId = implode(',', array_map('intval', explode(',', (string)$containerId)));
             if ($isEmptyContainer === 'Y') {
-                $stmt = $this->db->prepare("UPDATE Weight_Container SET status=1, cancelled_reason=? WHERE id IN ({$id})");
-                $stmt->bind_param('s', $cancelReason);
+                $stmt = $this->db->prepare("UPDATE Weight_Container SET status=1, cancelled_reason=?, modified_by=? WHERE id IN ({$id})");
+                $stmt->bind_param('ss', $cancelReason, $this->username);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
             } else {
                 if (!empty($id)) {
                     $cancel = 'Y';
-                    $stmt = $this->db->prepare("UPDATE Weight SET is_cancel=?, cancelled_reason=? WHERE id IN ({$id})");
-                    $stmt->bind_param('ss', $cancel, $cancelReason);
+                    $stmt = $this->db->prepare("UPDATE Weight SET is_cancel=?, cancelled_reason=?, modified_by=? WHERE id IN ({$id})");
+                    $stmt->bind_param('sss', $cancel, $cancelReason, $this->username);
                     if (!$stmt->execute()) throw new Exception($stmt->error);
                     $stmt->close();
                 }
                 if (!empty($containerId)) {
                     $deleteStatus = '1';
-                    $stmt = $this->db->prepare("UPDATE Weight_Container SET status=?, cancelled_reason=? WHERE id IN ({$containerId})");
-                    $stmt->bind_param('ss', $deleteStatus, $cancelReason);
+                    $stmt = $this->db->prepare("UPDATE Weight_Container SET status=?, cancelled_reason=?, modified_by=? WHERE id IN ({$containerId})");
+                    $stmt->bind_param('sss', $deleteStatus, $cancelReason, $this->username);
                     if (!$stmt->execute()) throw new Exception($stmt->error);
                     $stmt->close();
                 }
@@ -542,14 +545,14 @@ class WeightService extends BaseService {
         } else {
             if ($isEmptyContainer === 'Y') {
                 $deleteStatus = '1';
-                $stmt = $this->db->prepare("UPDATE Weight_Container SET status=?, cancelled_reason=? WHERE id=?");
-                $stmt->bind_param('sss', $deleteStatus, $cancelReason, $id);
+                $stmt = $this->db->prepare("UPDATE Weight_Container SET status=?, cancelled_reason=?, modified_by=? WHERE id=?");
+                $stmt->bind_param('ssss', $deleteStatus, $cancelReason, $this->username, $id);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
             } else {
                 $cancel = 'Y';
-                $stmt = $this->db->prepare("UPDATE Weight SET is_cancel=?, cancelled_reason=? WHERE id=?");
-                $stmt->bind_param('sss', $cancel, $cancelReason, $id);
+                $stmt = $this->db->prepare("UPDATE Weight SET is_cancel=?, cancelled_reason=?, modified_by=? WHERE id=?");
+                $stmt->bind_param('ssss', $cancel, $cancelReason, $this->username, $id);
                 if (!$stmt->execute()) throw new Exception($stmt->error);
                 $stmt->close();
             }

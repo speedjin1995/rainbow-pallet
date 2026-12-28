@@ -220,15 +220,29 @@ class WeightController extends BaseController {
         $containerId      = $_POST['containerId'] ?? null;
         if ($cancelReason === null) $this->failed('Please fill in all the fields');
 
-        // One posted weighing blocks the whole batch
+        // Bulk cancel sends comma separated ids, containerId is only used by the main table's bulk cancel
+        $ids = array_unique(array_filter(array_map('intval', explode(',', (string)$id))));
+        $containerIds = ($isMulti === 'Y' && $isEmptyContainer !== 'Y') ? array_unique(array_filter(array_map('intval', explode(',', (string)$containerId)))) : [];
+        if (empty($ids) && empty($containerIds)) $this->failed('Missing weight record');
+        $id = implode(',', $ids);
+        $containerId = implode(',', $containerIds);
+
         try {
-            $postedIds = $this->service->getPostedIds(explode(',', (string)$id), $isEmptyContainer);
-            if ($isMulti === 'Y' && $isEmptyContainer !== 'Y') {
-                $postedIds = array_merge($postedIds, $this->service->getPostedIds(explode(',', (string)$containerId), 'Y'));
-            }
+            $weights = array_merge($this->service->getWeightStates($ids, $isEmptyContainer), $this->service->getWeightStates($containerIds, 'Y'));
         } catch (Exception $e) {
-            error_log('Cancel weighing posted check: ' . $e->getMessage());
+            error_log('Cancel weighing check: ' . $e->getMessage());
             $this->failed('Something went wrong');
+        }
+        if (count($weights) !== count($ids) + count($containerIds)) $this->failed('Record not found');
+
+        // One weighing that cannot be cancelled blocks the whole batch
+        $postedIds = [];
+        foreach ($weights as $weight) {
+            // Restricted users can only cancel their own company's weighings
+            if (!hasPermission('Weighing', ['view_all_companies']) && intval($weight['company_id']) !== intval($_SESSION['company_id'] ?? 0)) $this->failed('Unauthorized');
+            $statusModule = $weight['transaction_status'] === 'Misc' ? 'Miscellaneous' : $weight['transaction_status'];
+            if (!hasModulePermission('Weighing', $statusModule, 'cancelled')) $this->failed('Unauthorized');
+            if ($weight['synced'] === 'Y') $postedIds[] = $weight['transaction_id'];
         }
         if (!empty($postedIds)) $this->failed('This weighing is already posted to SQL: ' . implode(', ', $postedIds));
 
@@ -267,12 +281,12 @@ class WeightController extends BaseController {
 
             if ($isUpdate) {
                 try {
-                    $postedIds = $this->service->getPostedIds([$f['weightId']], $f['weightType'] === 'Empty Container' ? 'Y' : 'N');
+                    $weights = $this->service->getWeightStates([$f['weightId']], $f['weightType'] === 'Empty Container' ? 'Y' : 'N');
                 } catch (Exception $e) {
                     error_log('Edit weighing posted check: ' . $e->getMessage());
                     $this->failed('Something went wrong');
                 }
-                if (!empty($postedIds)) $this->failed('This weighing is already posted to SQL');
+                if (!empty($weights) && $weights[0]['synced'] === 'Y') $this->failed('This weighing is already posted to SQL');
             }
 
             $missingField = null;
